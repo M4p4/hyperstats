@@ -63,6 +63,17 @@ struct BarContent {
 enum MenuBarRenderer {
     private static let iconSide: CGFloat = 16
     private static let gap: CGFloat = 5
+    private static let topPointSize: CGFloat = 9
+    private static let bottomPointSize: CGFloat = 9.5
+    /// Distance from the bar's edge to the text (bottom baseline / top of capitals).
+    private static let edgeInset: CGFloat = 1.5
+
+    /// Draws a line of text with its baseline at `baseline`, whatever fonts it mixes.
+    private static func draw(_ text: NSAttributedString, x: CGFloat, baseline: CGFloat) {
+        var ascent: CGFloat = 0, descent: CGFloat = 0, leading: CGFloat = 0
+        _ = CTLineGetTypographicBounds(CTLineCreateWithAttributedString(text), &ascent, &descent, &leading)
+        text.draw(at: NSPoint(x: x, y: baseline - descent))
+    }
 
     private static func color(_ tint: BarSegment.Tint?) -> NSColor? {
         switch tint {
@@ -104,8 +115,9 @@ enum MenuBarRenderer {
             if single {
                 return (line(content.top, size: 12.5, labelSize: 11.5, emphasized: false), NSAttributedString())
             }
-            return (line(content.top, size: 9.5, labelSize: 9, emphasized: false),
-                    line(content.bottom, size: 10, labelSize: 9, emphasized: true))
+            // The label uses the value's size so "PnL" and the number read as one line of text.
+            return (line(content.top, size: topPointSize, labelSize: topPointSize, emphasized: false),
+                    line(content.bottom, size: bottomPointSize, labelSize: bottomPointSize, emphasized: true))
         }
         let (measureTop, measureBottom) = lines()
         let topSize = measureTop.size(), bottomSize = measureBottom.size()
@@ -117,11 +129,13 @@ enum MenuBarRenderer {
             if single {
                 top.draw(at: NSPoint(x: textX, y: (rect.height - topSize.height) / 2))
             } else {
-                // The two lines overlap slightly: their combined line height is taller than the bar.
-                let overlap = max(2.5, topSize.height + bottomSize.height - rect.height + 0.5)
-                let y0 = (rect.height - (topSize.height + bottomSize.height - overlap)) / 2
-                bottom.draw(at: NSPoint(x: textX, y: y0))
-                top.draw(at: NSPoint(x: textX, y: y0 + bottomSize.height - overlap))
+                // Place the lines by baseline rather than by line box: the bottom line sits just
+                // above the lower edge and the top line's capitals just below the upper edge,
+                // which leaves the largest possible gap between them.
+                let margin = max(0, (rect.height - 22) / 2) + edgeInset
+                let topCap = NSFont.monospacedDigitSystemFont(ofSize: topPointSize, weight: .semibold).capHeight
+                draw(bottom, x: textX, baseline: margin)
+                draw(top, x: textX, baseline: rect.height - margin - topCap)
             }
             return true
         }
