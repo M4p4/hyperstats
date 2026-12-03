@@ -9,10 +9,12 @@ It never asks for a private key and cannot trade or move funds.
 - **Menu bar** – shows your open positions one after another in a compact two-line item: coin icon,
   symbol and price on top, `PnL -$16.87` below. Favorite markets can be added to the rotation
   (showing `24h +1.23%` instead) and are used when you have no open positions.
-- **Markets** – searchable selector for every perp market (core and builder dexes such as XYZ),
-  candlestick chart (5m–1d) with your entry, liquidation, TP/SL and alert levels drawn on it.
-- **Portfolio** – equity, margin and every open position with its stop losses and take profits
-  (distance from price and estimated PnL), plus all other open orders.
+- **Split-view window** – positions, watchlist (with 24h sparklines) and open orders on the left;
+  the selected market's candlestick chart (5m–1d) on the right with your entry, liquidation and
+  TP/SL levels, and the position with its stop losses and take profits underneath.
+- **Alerts on the chart** – click the chart to set an alert at that price, drag an alert line to
+  move it, × to delete it.
+- **Markets** – searchable selector for every perp market (core and builder dexes such as XYZ).
 - **Alerts** – price alarms per market (above/below, one-shot or repeating, optional note and
   per-alert sound), with Notification Center banners and a recent-activity log.
 - **Sounds** – separate sounds for price alerts, take profit hit, stop loss hit, position opened

@@ -1,93 +1,5 @@
 import SwiftUI
 
-struct PortfolioTab: View {
-    @EnvironmentObject var store: AppStore
-
-    var body: some View {
-        if !store.hasWallet {
-            VStack {
-                EmptyState(icon: "wallet.pass",
-                           title: "Add your wallet address",
-                           message: "HyperStats only needs your public address to show positions, stop losses and take profits. It is read-only — no keys, no signing.")
-                Button("Open Settings") { store.tab = .settings }
-                    .buttonStyle(AccentButtonStyle())
-                    .padding(.top, 6)
-                Spacer()
-            }
-            .padding(.horizontal, 14)
-        } else if !store.accountLoaded {
-            VStack(spacing: 10) {
-                Spacer()
-                ProgressView().controlSize(.small)
-                Text("Loading account…").font(.system(size: 12)).foregroundStyle(Theme.dim)
-                Spacer()
-            }
-        } else {
-            ScrollView {
-                VStack(spacing: 10) {
-                    summary
-                    SectionTitle(title: "Positions", trailing: store.positions.isEmpty ? nil : "\(store.positions.count) open")
-                    if store.positions.isEmpty {
-                        EmptyState(icon: "moon.zzz", title: "No open positions",
-                                   message: "Positions you open on Hyperliquid show up here within a few seconds.")
-                    } else {
-                        ForEach(store.positions) { PositionCard(position: $0, tappable: true) }
-                    }
-                    let others = store.otherOrders
-                    if !others.isEmpty {
-                        SectionTitle(title: "Open orders", trailing: "\(others.count)")
-                            .padding(.top, 4)
-                        VStack(spacing: 0) {
-                            ForEach(Array(others.enumerated()), id: \.element.id) { i, order in
-                                if i > 0 { Divider().overlay(Theme.stroke) }
-                                OrderRow(order: order)
-                            }
-                        }
-                        .card(padding: 0)
-                    }
-                }
-                .padding(.horizontal, 14)
-                .padding(.bottom, 14)
-            }
-            .scrollIndicators(.never)
-        }
-    }
-
-    private var summary: some View {
-        let a = store.account ?? AccountSummary()
-        let pnl = store.totalUnrealizedPnl
-        return VStack(spacing: 10) {
-            HStack(alignment: .firstTextBaseline) {
-                VStack(alignment: .leading, spacing: 3) {
-                    Text("Perps equity").font(.system(size: 10.5)).foregroundStyle(Theme.faint)
-                    Text(fmtUSD(a.accountValue)).numFont(22, .bold).foregroundStyle(Theme.text)
-                }
-                Spacer()
-                VStack(alignment: .trailing, spacing: 3) {
-                    Text("Unrealized PnL").font(.system(size: 10.5)).foregroundStyle(Theme.faint)
-                    Text(fmtUSD(pnl, signed: true)).numFont(16, .bold).foregroundStyle(Theme.pnl(pnl))
-                }
-            }
-            Divider().overlay(Theme.stroke)
-            HStack {
-                metric("Position value", fmtUSD(a.notional))
-                Spacer()
-                metric("Margin used", fmtUSD(a.marginUsed))
-                Spacer()
-                metric("Withdrawable", fmtUSD(a.withdrawable))
-            }
-        }
-        .card()
-    }
-
-    private func metric(_ label: String, _ value: String) -> some View {
-        VStack(alignment: .leading, spacing: 2) {
-            Text(label).font(.system(size: 10)).foregroundStyle(Theme.faint)
-            Text(value).numFont(12, .semibold).foregroundStyle(Theme.text)
-        }
-    }
-}
-
 // MARK: - Position card
 
 struct PositionCard: View {
@@ -154,7 +66,7 @@ struct PositionCard: View {
         .onTapGesture {
             guard tappable else { return }
             store.select(p.coin)
-            store.tab = .markets
+            store.tab = .chart
         }
         .help(tappable ? "Show chart" : "")
     }
@@ -201,7 +113,7 @@ private struct TpslRow: View {
 
 // MARK: - Other open orders
 
-private struct OrderRow: View {
+struct OrderRow: View {
     @EnvironmentObject var store: AppStore
     let order: OpenOrder
 
@@ -233,7 +145,7 @@ private struct OrderRow: View {
         .contentShape(Rectangle())
         .onTapGesture {
             store.select(o.coin)
-            store.tab = .markets
+            store.tab = .chart
         }
     }
 }

@@ -116,3 +116,10 @@ func relativeTime(_ date: Date) -> String {
     if Date().timeIntervalSince(date) < 5 { return "just now" }
     return f.localizedString(for: date, relativeTo: Date())
 }
+
+/// Rounds to five significant figures, the precision Hyperliquid prices use.
+func roundPrice(_ p: Double) -> Double {
+    guard p > 0, p.isFinite else { return p }
+    let factor = pow(10, 5 - ceil(log10(p)))
+    return (p * factor).rounded() / factor
+}

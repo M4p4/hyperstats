@@ -16,7 +16,6 @@ struct SettingsTab: View {
                 generalSection
                 footer
             }
-            .padding(.horizontal, 14)
             .padding(.bottom, 14)
         }
         .scrollIndicators(.never)

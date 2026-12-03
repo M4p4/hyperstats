@@ -1,5 +1,7 @@
 import SwiftUI
 
+/// The window: header, then positions and watchlist on the left and the chart
+/// (or Alerts / Settings) on the right.
 struct RootView: View {
     @EnvironmentObject var store: AppStore
 
@@ -12,21 +14,22 @@ struct RootView: View {
                 if let alarm = store.activeAlarm {
                     AlarmBanner(event: alarm)
                         .padding(.horizontal, 14)
-                        .padding(.bottom, 8)
+                        .padding(.bottom, 10)
                         .transition(.move(edge: .top).combined(with: .opacity))
                 }
-                TabBar()
-                    .padding(.horizontal, 14)
-                    .padding(.bottom, 10)
-
-                Group {
-                    switch store.tab {
-                    case .markets: MarketsTab()
-                    case .portfolio: PortfolioTab()
-                    case .alerts: AlertsTab()
-                    case .settings: SettingsTab()
+                HStack(alignment: .top, spacing: 12) {
+                    Sidebar()
+                        .frame(width: Theme.sidebarWidth)
+                    Group {
+                        switch store.tab {
+                        case .chart: MarketsTab()
+                        case .alerts: pane("Alerts") { AlertsTab() }
+                        case .settings: pane("Settings") { SettingsTab() }
+                        }
                     }
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
                 }
+                .padding(.horizontal, 14)
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
             }
 
@@ -42,6 +45,25 @@ struct RootView: View {
         .animation(.easeOut(duration: 0.18), value: store.picker != nil)
         .animation(.easeOut(duration: 0.2), value: store.activeAlarm)
     }
+
+    /// Alerts and Settings replace the chart; this gives them a title and a way back.
+    private func pane<Content: View>(_ title: String, @ViewBuilder content: () -> Content) -> some View {
+        VStack(spacing: 8) {
+            HStack {
+                Text(title).font(.system(size: 15, weight: .bold)).foregroundStyle(Theme.text)
+                Spacer()
+                Button {
+                    store.tab = .chart
+                } label: {
+                    Label("Back to chart", systemImage: "chart.xyaxis.line")
+                }
+                .buttonStyle(GhostButtonStyle())
+                .keyboardShortcut(.cancelAction)
+            }
+            .padding(.horizontal, 2)
+            content()
+        }
+    }
 }
 
 // MARK: - Header
@@ -50,7 +72,7 @@ private struct HeaderView: View {
     @EnvironmentObject var store: AppStore
 
     var body: some View {
-        HStack(alignment: .center, spacing: 10) {
+        HStack(alignment: .center, spacing: 12) {
             VStack(alignment: .leading, spacing: 3) {
                 HStack(spacing: 6) {
                     Text("HyperStats")
@@ -76,10 +98,38 @@ private struct HeaderView: View {
                         .contentTransition(.numericText())
                 }
             }
+            headerButton("bell.fill", tab: .alerts, badge: store.alerts.filter(\.enabled).count, help: "Alerts")
+            headerButton("gearshape.fill", tab: .settings, badge: 0, help: "Settings")
         }
         .padding(.horizontal, 16)
         .padding(.top, 14)
         .padding(.bottom, 12)
+    }
+
+    private func headerButton(_ icon: String, tab: AppTab, badge: Int, help: String) -> some View {
+        let active = store.tab == tab
+        return Button {
+            store.tab = active ? .chart : tab
+        } label: {
+            Image(systemName: icon)
+                .font(.system(size: 12.5, weight: .semibold))
+                .foregroundStyle(active ? Theme.bg : Theme.dim)
+                .frame(width: 30, height: 30)
+                .background(RoundedRectangle(cornerRadius: 9, style: .continuous).fill(active ? Theme.accent : Color.white.opacity(0.07)))
+                .overlay(alignment: .topTrailing) {
+                    if badge > 0 {
+                        Text("\(badge)")
+                            .font(.system(size: 9, weight: .bold)).monospacedDigit()
+                            .foregroundStyle(Theme.bg)
+                            .padding(.horizontal, 4).padding(.vertical, 1)
+                            .background(Capsule().fill(Theme.warn))
+                            .offset(x: 5, y: -5)
+                    }
+                }
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .help(help)
     }
 
     private var subtitle: String {
@@ -141,58 +191,5 @@ private struct AlarmBanner: View {
         .padding(.vertical, 9)
         .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(Theme.warn.opacity(0.13)))
         .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(Theme.warn.opacity(0.35), lineWidth: 1))
-    }
-}
-
-// MARK: - Tab bar
-
-private struct TabBar: View {
-    @EnvironmentObject var store: AppStore
-    @Namespace private var ns
-
-    var body: some View {
-        HStack(spacing: 2) {
-            tab(.markets, "Markets", "chart.xyaxis.line", badge: 0)
-            tab(.portfolio, "Portfolio", "square.stack.3d.up.fill", badge: store.positions.count)
-            tab(.alerts, "Alerts", "bell.fill", badge: store.alerts.filter(\.enabled).count)
-            tab(.settings, "Settings", "gearshape.fill", badge: 0)
-        }
-        .padding(3)
-        .background(RoundedRectangle(cornerRadius: 11, style: .continuous).fill(Theme.card))
-        .overlay(RoundedRectangle(cornerRadius: 11, style: .continuous).strokeBorder(Theme.stroke, lineWidth: 1))
-    }
-
-    private func tab(_ t: AppTab, _ title: String, _ icon: String, badge: Int) -> some View {
-        let selected = store.tab == t
-        return Button {
-            withAnimation(.easeOut(duration: 0.18)) { store.tab = t }
-        } label: {
-            HStack(spacing: 5) {
-                Image(systemName: icon).font(.system(size: 10.5, weight: .semibold))
-                Text(title).font(.system(size: 11.5, weight: .semibold))
-                if badge > 0 {
-                    Text("\(badge)")
-                        .font(.system(size: 9.5, weight: .bold))
-                        .monospacedDigit()
-                        .foregroundStyle(selected ? Theme.bg : Theme.accent)
-                        .padding(.horizontal, 4.5)
-                        .padding(.vertical, 1)
-                        .background(Capsule().fill(selected ? Theme.bg.opacity(0.0) : Theme.accent.opacity(0.16)))
-                        .overlay(Capsule().strokeBorder(selected ? Theme.bg.opacity(0.45) : .clear, lineWidth: 1))
-                }
-            }
-            .foregroundStyle(selected ? Theme.bg : Theme.dim)
-            .frame(maxWidth: .infinity)
-            .padding(.vertical, 7)
-            .background {
-                if selected {
-                    RoundedRectangle(cornerRadius: 8, style: .continuous)
-                        .fill(Theme.accent)
-                        .matchedGeometryEffect(id: "tab", in: ns)
-                }
-            }
-            .contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
     }
 }

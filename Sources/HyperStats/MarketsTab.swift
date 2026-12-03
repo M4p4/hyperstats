@@ -38,7 +38,6 @@ struct MarketsTab: View {
                     Spacer()
                 }
             }
-            .padding(.horizontal, 14)
             .padding(.bottom, 14)
         }
         .scrollIndicators(.never)
@@ -135,8 +134,11 @@ struct MarketsTab: View {
                     ProgressView().controlSize(.mini)
                 }
             }
-            CandleChart(coin: coin)
-                .frame(height: 250)
+            CandleChart(coin: coin, plotWidth: 470)
+                .frame(height: 300)
+            Text("Click the chart to set an alert at that price. Drag an alert line to move it.")
+                .font(.system(size: 10.5)).foregroundStyle(Theme.faint)
+                .frame(maxWidth: .infinity, alignment: .leading)
         }
         .card(padding: 10)
     }
@@ -166,10 +168,15 @@ private struct ChartLevel: Identifiable {
     let color: Color
 }
 
+private let alertYellow = Color(red: 0.96, green: 0.84, blue: 0.28)
+
 struct CandleChart: View {
     @EnvironmentObject var store: AppStore
     let coin: String
+    var plotWidth: CGFloat = 330
     @State private var hovered: Candle?
+    @State private var hoverY: CGFloat?                 // mouse position inside the plot
+    @State private var dragY: [UUID: CGFloat] = [:]     // alert lines being dragged
 
     private var ready: Bool {
         store.candlesKey == "\(coin)|\(store.settings.chartInterval.rawValue)" && !store.candles.isEmpty
@@ -230,7 +237,7 @@ struct CandleChart: View {
         return (lo - span * 0.06)...(hi + span * 0.06)
     }
 
-    /// Entry, liquidation, TP/SL and alert levels that fall inside the visible range.
+    /// Entry, liquidation and TP/SL levels that fall inside the visible range.
     private var levels: [ChartLevel] {
         var out: [ChartLevel] = []
         if let p = store.position(coin) {
@@ -244,16 +251,15 @@ struct CandleChart: View {
                                       color: o.isTakeProfit ? Theme.up : Theme.down))
             }
         }
-        for a in store.alerts where a.enabled && a.coin == coin {
-            out.append(ChartLevel(id: a.id.uuidString, price: a.price, label: "Alert", color: Color.yellow.opacity(0.9)))
-        }
         let d = domain
         return out.filter { d.contains($0.price) }
     }
 
+    private var chartAlerts: [PriceAlert] { store.alerts.filter { $0.enabled && $0.coin == coin } }
+
     private var chart: some View {
         let candles = store.candles
-        let bodyWidth = max(1.5, 330.0 / Double(max(candles.count, 1)) * 0.62)
+        let bodyWidth = max(1.5, Double(plotWidth) / Double(max(candles.count, 1)) * 0.62)
         let d = domain
         let minBody = (d.upperBound - d.lowerBound) * 0.0015
 
@@ -273,7 +279,7 @@ struct CandleChart: View {
                 RuleMark(y: .value("Level", level.price))
                     .lineStyle(StrokeStyle(lineWidth: 1, dash: [4, 3]))
                     .foregroundStyle(level.color.opacity(0.85))
-                    .annotation(position: .top, alignment: .leading, spacing: 1) {
+                    .annotation(position: .top, alignment: .trailing, spacing: 1) {
                         Text("\(level.label) \(fmtPrice(level.price))")
                             .font(.system(size: 9, weight: .semibold))
                             .monospacedDigit()
@@ -312,23 +318,112 @@ struct CandleChart: View {
         }
         .chartOverlay { proxy in
             GeometryReader { geo in
-                Rectangle()
-                    .fill(Color.clear)
-                    .contentShape(Rectangle())
-                    .onContinuousHover { phase in
-                        switch phase {
-                        case .active(let location):
-                            guard let frame = proxy.plotFrame else { return }
-                            let x = location.x - geo[frame].origin.x
-                            guard let date: Date = proxy.value(atX: x) else { return }
-                            let t = date.timeIntervalSince1970 * 1000
-                            hovered = candles.min { abs($0.t - t) < abs($1.t - t) }
-                        case .ended:
-                            hovered = nil
-                        }
-                    }
+                if let anchor = proxy.plotFrame {
+                    let plot = geo[anchor]
+                    interactionLayer(proxy: proxy, size: plot.size, candles: candles)
+                        .frame(width: plot.width, height: plot.height, alignment: .topLeading)
+                        .offset(x: plot.minX, y: plot.minY)
+                }
             }
         }
+    }
+
+    /// Crosshair, click-to-create and draggable alert lines, in plot coordinates.
+    private func interactionLayer(proxy: ChartProxy, size: CGSize, candles: [Candle]) -> some View {
+        ZStack(alignment: .topLeading) {
+            Rectangle()
+                .fill(Color.clear)
+                .contentShape(Rectangle())
+                .onContinuousHover { phase in
+                    switch phase {
+                    case .active(let location):
+                        hoverY = location.y
+                        if let date: Date = proxy.value(atX: location.x) {
+                            let t = date.timeIntervalSince1970 * 1000
+                            hovered = candles.min { abs($0.t - t) < abs($1.t - t) }
+                        }
+                    case .ended:
+                        hoverY = nil
+                        hovered = nil
+                    }
+                }
+                .gesture(SpatialTapGesture().onEnded { tap in
+                    if let price: Double = proxy.value(atY: tap.location.y) {
+                        store.addAlertFromChart(coin: coin, price: roundPrice(price))
+                    }
+                })
+
+            if let y = hoverY, dragY.isEmpty, let price: Double = proxy.value(atY: y) {
+                hLine(color: Color.white.opacity(0.55), dash: [3, 3])
+                    .offset(y: y)
+                    .allowsHitTesting(false)
+                Text("＋ Alert at \(fmtPrice(roundPrice(price)))")
+                    .font(.system(size: 10, weight: .semibold)).monospacedDigit()
+                    .foregroundStyle(Theme.bg)
+                    .padding(.horizontal, 6).padding(.vertical, 2.5)
+                    .background(RoundedRectangle(cornerRadius: 5, style: .continuous).fill(Theme.accent))
+                    .fixedSize()
+                    .frame(width: size.width, alignment: .trailing)
+                    .offset(y: min(max(y - 9, 0), size.height - 18))
+                    .allowsHitTesting(false)
+            }
+
+            ForEach(chartAlerts) { alert in
+                if let base = proxy.position(forY: alert.price) {
+                    let y = dragY[alert.id] ?? base
+                    if y >= 0 && y <= size.height {
+                        let shown = dragY[alert.id].flatMap { proxy.value(atY: $0, as: Double.self) }.map(roundPrice) ?? alert.price
+                        hLine(color: alertYellow, dash: [5, 3])
+                            .offset(y: y)
+                            .allowsHitTesting(false)
+                        alertHandle(alert, price: shown)
+                            .offset(x: 4, y: min(max(y - 9, 0), size.height - 18))
+                            .gesture(DragGesture(minimumDistance: 2, coordinateSpace: .global)
+                                .onChanged { drag in
+                                    dragY[alert.id] = min(max(base + drag.translation.height, 0), size.height)
+                                }
+                                .onEnded { drag in
+                                    let end = min(max(base + drag.translation.height, 0), size.height)
+                                    if let price: Double = proxy.value(atY: end) {
+                                        store.moveAlert(alert.id, to: roundPrice(price))
+                                    }
+                                    dragY[alert.id] = nil
+                                })
+                    }
+                }
+            }
+        }
+    }
+
+    private func hLine(color: Color, dash: [CGFloat]) -> some View {
+        GeometryReader { g in
+            Path { p in
+                p.move(to: .zero)
+                p.addLine(to: CGPoint(x: g.size.width, y: 0))
+            }
+            .stroke(color, style: StrokeStyle(lineWidth: 1, dash: dash))
+        }
+        .frame(height: 1)
+    }
+
+    private func alertHandle(_ alert: PriceAlert, price: Double) -> some View {
+        HStack(spacing: 4) {
+            Image(systemName: "line.3.horizontal").font(.system(size: 7.5, weight: .bold))
+            Text("Alert \(fmtPrice(price))").font(.system(size: 10, weight: .semibold)).monospacedDigit()
+            Button {
+                store.deleteAlert(alert.id)
+            } label: {
+                Image(systemName: "xmark").font(.system(size: 7.5, weight: .bold))
+                    .frame(width: 12, height: 12).contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .help("Delete alert")
+        }
+        .foregroundStyle(Color(red: 0.1, green: 0.08, blue: 0))
+        .padding(.leading, 5).padding(.trailing, 3).padding(.vertical, 2.5)
+        .background(RoundedRectangle(cornerRadius: 5, style: .continuous).fill(alertYellow))
+        .fixedSize()
+        .help("Drag to move this alert")
     }
 }
 

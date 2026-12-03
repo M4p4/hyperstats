@@ -53,9 +53,16 @@ enum Snapshotter {
             await settle(3)
             shoot("2-picker")
             store.picker = nil
-            store.tab = .portfolio
-            await settle(1.5)
-            shoot("3-portfolio")
+            // Alerts drawn on the chart: one from a click-equivalent, then moved like a drag.
+            if let p = store.price(store.settings.selectedCoin) {
+                store.addAlertFromChart(coin: store.settings.selectedCoin, price: p * 1.01)
+                await settle(1)
+                shoot("3-chart-alert")
+                if let id = store.alerts.first?.id { store.moveAlert(id, to: p * 0.99) }
+                await settle(1)
+                shoot("3b-chart-alert-moved")
+                print("chartAlert=\(store.alerts.first.map { "\($0.direction) \($0.price)" } ?? "none")")
+            }
             store.tab = .alerts
             if let p = store.price("BTC") {
                 store.addAlert(coin: "BTC", price: (p * 1.02).rounded(), direction: .above, sound: nil, repeats: false, note: "Breakout")
