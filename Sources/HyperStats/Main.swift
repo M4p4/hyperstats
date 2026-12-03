@@ -79,6 +79,7 @@ final class StatusBarController: NSObject, NSPopoverDelegate {
     private var index = 0
     private var lastRotation = Date()
     private var lastSignature = ""
+    private var lastText = ""
     private var currentEntry: Entry?
     private var fading = false
     private var cancellables = Set<AnyCancellable>()
@@ -100,8 +101,7 @@ final class StatusBarController: NSObject, NSPopoverDelegate {
             button.target = self
             button.action = #selector(clicked(_:))
             button.sendAction(on: [.leftMouseUp, .rightMouseUp])
-            button.imagePosition = .imageLeading
-            button.imageHugsTitle = true
+            button.imagePosition = .imageOnly
         }
 
         let t = Timer(timeInterval: 0.5, repeats: true) { [weak self] _ in
@@ -181,6 +181,7 @@ final class StatusBarController: NSObject, NSPopoverDelegate {
 
     // MARK: Rendering
 
+    /// Compact two-line layout: icon, then "SYM price" over the PnL (or 24h change).
     private func render() {
         guard let button = item.button else { return }
         let list = entries()
@@ -188,63 +189,112 @@ final class StatusBarController: NSObject, NSPopoverDelegate {
         let entry = list[index]
         currentEntry = entry
 
-        let font = NSFont.monospacedDigitSystemFont(ofSize: 12.5, weight: .medium)
-        let base: [NSAttributedString.Key: Any] = [.font: font, .baselineOffset: 0.5]
-        let up = NSColor(Theme.up)
-        let down = NSColor(Theme.down)
-        func colored(_ v: Double) -> [NSAttributedString.Key: Any] {
-            var a = base
-            a[.foregroundColor] = v >= 0 ? up : down
-            return a
-        }
-
-        let title = NSMutableAttributedString()
-        var image: NSImage?
+        let s = store.settings
+        var top = ""
+        var bottom = ""
+        var bottomValue: Double?
+        var icon: NSImage?
         var iconKey = ""
-
-        if store.activeAlarm != nil {
-            title.append(NSAttributedString(string: "🔔 ", attributes: base))
-        }
 
         switch entry {
         case .market(let coin):
-            image = IconCache.shared.menuBarIcon(for: coin)
+            icon = IconCache.shared.menuBarIcon(for: coin)
             iconKey = coin + (IconCache.shared.images[coin] == nil ? "?" : "!")
-            title.append(NSAttributedString(string: " " + Market.symbol(of: coin), attributes: base))
-            let s = store.settings
-            if s.showPrice, let p = store.price(coin) {
-                title.append(NSAttributedString(string: "  \(fmtPrice(p))", attributes: base))
-            }
+            top = Market.symbol(of: coin)
+            if s.showPrice, let p = store.price(coin) { top += " \(fmtPrice(p))" }
             if s.showPnl, let pos = store.position(coin) {
-                title.append(NSAttributedString(string: "  \(fmtUSD(pos.unrealizedPnl, signed: true))", attributes: colored(pos.unrealizedPnl)))
+                bottom = fmtCompactSigned(pos.unrealizedPnl)
+                bottomValue = pos.unrealizedPnl
             } else if s.showDayChange, let ch = store.dayChange(coin) {
-                title.append(NSAttributedString(string: "  \(fmtPct(ch))", attributes: colored(ch)))
+                bottom = fmtPct(ch)
+                bottomValue = ch
             }
         case .total:
-            let cfg = NSImage.SymbolConfiguration(pointSize: 13, weight: .semibold)
-            image = NSImage(systemSymbolName: "chart.pie.fill", accessibilityDescription: "Total PnL")?.withSymbolConfiguration(cfg)
-            image?.isTemplate = true
             iconKey = "total"
-            let pnl = store.totalUnrealizedPnl
-            title.append(NSAttributedString(string: " PnL", attributes: base))
-            title.append(NSAttributedString(string: "  \(fmtUSD(pnl, signed: true))", attributes: colored(pnl)))
+            top = "Total PnL"
+            bottom = fmtCompactSigned(store.totalUnrealizedPnl)
+            bottomValue = store.totalUnrealizedPnl
         }
+        if store.activeAlarm != nil { top = "🔔 " + top }
 
-        let signature = iconKey + "|" + title.string + "|" + (store.activeAlarm == nil ? "" : "a")
+        let appearance = button.effectiveAppearance.name.rawValue
+        let signature = [iconKey, top, bottom, appearance].joined(separator: "|")
         guard signature != lastSignature else { return }
         lastSignature = signature
+        lastText = bottom.isEmpty ? top : "\(top) / \(bottom)"
+
+        let isTotal = entry == .total
+        let valueColor = bottomValue.map { NSColor($0 >= 0 ? Theme.up : Theme.down) } ?? NSColor.labelColor
+        let height = NSStatusBar.system.thickness
+        let iconSide: CGFloat = 16
+        let gap: CGFloat = 5
+
+        // One line gets normal menu bar type; two lines share the height in small type.
+        let single = bottom.isEmpty
+        let topFont = NSFont.monospacedDigitSystemFont(ofSize: single ? 12.5 : 9.5, weight: single ? .medium : .semibold)
+        let bottomFont = NSFont.monospacedDigitSystemFont(ofSize: 10, weight: .bold)
+        let topSize = NSAttributedString(string: top, attributes: [.font: topFont]).size()
+        let bottomSize = NSAttributedString(string: bottom, attributes: [.font: bottomFont]).size()
+        let textWidth = ceil(max(topSize.width, bottomSize.width))
+        let size = NSSize(width: iconSide + gap + textWidth + 1, height: height)
+
+        let image = NSImage(size: size, flipped: false) { rect in
+            let iconRect = NSRect(x: 0, y: (rect.height - iconSide) / 2, width: iconSide, height: iconSide)
+            if isTotal {
+                let cfg = NSImage.SymbolConfiguration(pointSize: 13, weight: .semibold)
+                    .applying(NSImage.SymbolConfiguration(paletteColors: [.labelColor]))
+                if let symbol = NSImage(systemSymbolName: "chart.pie.fill", accessibilityDescription: nil)?.withSymbolConfiguration(cfg) {
+                    let ss = symbol.size
+                    symbol.draw(in: NSRect(x: (iconSide - ss.width) / 2, y: (rect.height - ss.height) / 2, width: ss.width, height: ss.height))
+                }
+            } else {
+                icon?.draw(in: iconRect)
+            }
+            let x = iconSide + gap
+            if single {
+                NSAttributedString(string: top, attributes: [.font: topFont, .foregroundColor: NSColor.labelColor])
+                    .draw(at: NSPoint(x: x, y: (rect.height - topSize.height) / 2))
+            } else {
+                let overlap: CGFloat = 2.5
+                let block = topSize.height + bottomSize.height - overlap
+                let y0 = (rect.height - block) / 2
+                NSAttributedString(string: bottom, attributes: [.font: bottomFont, .foregroundColor: valueColor])
+                    .draw(at: NSPoint(x: x, y: y0))
+                NSAttributedString(string: top, attributes: [.font: topFont, .foregroundColor: NSColor.labelColor.withAlphaComponent(0.85)])
+                    .draw(at: NSPoint(x: x, y: y0 + bottomSize.height - overlap))
+            }
+            return true
+        }
+        image.isTemplate = false
+        button.imagePosition = .imageOnly
+        button.attributedTitle = NSAttributedString(string: "")
         button.image = image
-        button.attributedTitle = title
-        button.toolTip = "HyperStats"
+        button.toolTip = "HyperStats · " + lastText
     }
 
-    /// Used by the `--snapshot` developer mode.
+    /// Used by the `--snapshot` developer mode: the item drawn on a dark and a light menu bar.
     func debugSnapshot() -> (title: String, png: Data?) {
-        guard let button = item.button else { return ("", nil) }
-        button.layoutSubtreeIfNeeded()
-        let rep = button.bitmapImageRepForCachingDisplay(in: button.bounds)
-        if let rep { button.cacheDisplay(in: button.bounds, to: rep) }
-        return (button.attributedTitle.string, rep?.representation(using: .png, properties: [:]))
+        guard let image = item.button?.image else { return (lastText, nil) }
+        let scale: CGFloat = 4
+        let pad: CGFloat = 8
+        let w = image.size.width + pad * 2, h = image.size.height
+        guard let rep = NSBitmapImageRep(bitmapDataPlanes: nil, pixelsWide: Int(w * scale), pixelsHigh: Int(h * 2 * scale),
+                                         bitsPerSample: 8, samplesPerPixel: 4, hasAlpha: true, isPlanar: false,
+                                         colorSpaceName: .deviceRGB, bytesPerRow: 0, bitsPerPixel: 0) else { return (lastText, nil) }
+        rep.size = NSSize(width: w, height: h * 2)
+        NSGraphicsContext.saveGraphicsState()
+        NSGraphicsContext.current = NSGraphicsContext(bitmapImageRep: rep)
+        for (row, name) in [NSAppearance.Name.darkAqua, .aqua].enumerated() {
+            NSAppearance(named: name)?.performAsCurrentDrawingAppearance {
+                let band = NSRect(x: 0, y: CGFloat(1 - row) * h, width: w, height: h)
+                (row == 0 ? NSColor(white: 0.13, alpha: 1) : NSColor(white: 0.92, alpha: 1)).setFill()
+                band.fill()
+                image.recache()
+                image.draw(in: NSRect(x: pad, y: band.minY, width: image.size.width, height: h))
+            }
+        }
+        NSGraphicsContext.restoreGraphicsState()
+        return (lastText, rep.representation(using: .png, properties: [:]))
     }
 
     // MARK: Popover

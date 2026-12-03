@@ -45,6 +45,24 @@ func fmtCompactUSD(_ v: Double?) -> String {
     }
 }
 
+/// Short signed amount for the menu bar. Exact while it fits, abbreviated beyond that:
+/// "+12.40", "-182", "+12,480", "-173.2K", "+4.93M".
+func fmtCompactSigned(_ v: Double?) -> String {
+    guard let v, v.isFinite else { return "—" }
+    let a = abs(v)
+    let sign = v < 0 ? "-" : "+"
+    func f(_ x: Double, _ decimals: Int, _ suffix: String) -> String {
+        sign + x.formatted(.number.precision(.fractionLength(decimals)).grouping(.automatic).locale(enUS)) + suffix
+    }
+    switch a {
+    case 1e9...: return f(a / 1e9, 2, "B")
+    case 1e6...: return f(a / 1e6, 2, "M")
+    case 99_999.5...: return f(a / 1e3, 1, "K")
+    case 99.995...: return f(a, 0, "")
+    default: return f(a, 2, "")
+    }
+}
+
 /// Fraction → "+1.23%".
 func fmtPct(_ fraction: Double?, signed: Bool = true, decimals: Int = 2) -> String {
     guard let fraction, fraction.isFinite else { return "—" }
