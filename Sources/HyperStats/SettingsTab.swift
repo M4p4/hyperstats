@@ -92,18 +92,11 @@ struct SettingsTab: View {
                             .frame(width: 26, alignment: .trailing)
                     }
                 }
-                divider
-                toggleRow("Show price", $store.settings.showPrice)
-                divider
-                toggleRow("Show position PnL", $store.settings.showPnl)
-                divider
-                toggleRow("Show 24h change when there is no position", $store.settings.showDayChange)
-                divider
-                toggleRow("Include total PnL in the rotation", $store.settings.includeTotalPnl)
             }
             .card(padding: 0)
-            Text("Favorites are the ★ markets in the market list.")
+            Text("Each position is shown in turn with its own PnL. Favorites (the ★ markets) are used when you have no open positions.")
                 .font(.system(size: 10.5)).foregroundStyle(Theme.faint).padding(.horizontal, 2)
+                .fixedSize(horizontal: false, vertical: true)
         }
     }
 

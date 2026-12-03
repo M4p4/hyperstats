@@ -152,7 +152,7 @@ enum RotationSource: String, Codable, CaseIterable, Identifiable {
     var id: String { rawValue }
     var label: String {
         switch self {
-        case .positions: return "Open positions"
+        case .positions: return "My positions"
         case .favorites: return "Favorites"
         case .both: return "Positions + favorites"
         }
@@ -165,12 +165,8 @@ struct AppSettings: Codable, Equatable {
     var selectedCoin: String = "BTC"
     var chartInterval: ChartInterval = .m15
 
-    var rotationSource: RotationSource = .both
+    var rotationSource: RotationSource = .positions
     var rotationInterval: Double = 5
-    var showPrice: Bool = true
-    var showPnl: Bool = true
-    var showDayChange: Bool = true
-    var includeTotalPnl: Bool = true
 
     var alertSound: String = "Glass"
     var takeProfitSound: String = "Hero"
@@ -196,10 +192,6 @@ struct AppSettings: Codable, Equatable {
         chartInterval = get(.chartInterval, d.chartInterval)
         rotationSource = get(.rotationSource, d.rotationSource)
         rotationInterval = get(.rotationInterval, d.rotationInterval)
-        showPrice = get(.showPrice, d.showPrice)
-        showPnl = get(.showPnl, d.showPnl)
-        showDayChange = get(.showDayChange, d.showDayChange)
-        includeTotalPnl = get(.includeTotalPnl, d.includeTotalPnl)
         alertSound = get(.alertSound, d.alertSound)
         takeProfitSound = get(.takeProfitSound, d.takeProfitSound)
         stopLossSound = get(.stopLossSound, d.stopLossSound)
