@@ -1,7 +1,8 @@
 import SwiftUI
 
 enum Theme {
-    static let popoverWidth: CGFloat = 440
+    static let popoverWidth: CGFloat = 900
+    static let sidebarWidth: CGFloat = 300
     static let popoverHeight: CGFloat = 690
 
     static let bg = Color(red: 0.035, green: 0.062, blue: 0.074)

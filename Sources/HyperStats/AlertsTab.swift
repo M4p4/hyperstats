@@ -47,7 +47,6 @@ struct AlertsTab: View {
                     .card(padding: 0)
                 }
             }
-            .padding(.horizontal, 14)
             .padding(.bottom, 14)
         }
         .scrollIndicators(.never)

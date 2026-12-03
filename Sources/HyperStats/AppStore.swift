@@ -3,7 +3,7 @@ import Combine
 import Foundation
 
 enum AppTab: String, CaseIterable {
-    case markets, portfolio, alerts, settings
+    case chart, alerts, settings
 }
 
 enum PickerTarget {
@@ -39,8 +39,12 @@ final class AppStore: ObservableObject {
     @Published private(set) var candlesLoading = false
     @Published private(set) var candlesError: String?
 
+    /// Recent closes per watchlist coin, for the sidebar sparklines.
+    @Published private(set) var sparks: [String: [Double]] = [:]
+    private var sparkLoadedAt: [String: Date] = [:]
+
     // UI state
-    @Published var tab: AppTab = .markets
+    @Published var tab: AppTab = .chart
     @Published var picker: PickerTarget?
     @Published var alertDraftCoin: String = "BTC"
     @Published var popoverVisible = false
@@ -79,6 +83,7 @@ final class AppStore: ObservableObject {
             Task { [weak self] in await self?.marketsLoop() },
             Task { [weak self] in await self?.midsLoop() },
             Task { [weak self] in await self?.candleLoop() },
+            Task { [weak self] in await self?.sparkLoop() },
         ]
     }
 
@@ -145,6 +150,12 @@ final class AppStore: ObservableObject {
         } else {
             settings.favorites.append(coin)
         }
+    }
+
+    /// Favorites you hold no position in, shown as the sidebar watchlist.
+    var watchlist: [String] {
+        let held = Set(positions.map(\.coin))
+        return settings.favorites.filter { !held.contains($0) }
     }
 
     func select(_ coin: String) {
@@ -239,7 +250,7 @@ final class AppStore: ObservableObject {
     private func candleLoop() async {
         while !Task.isCancelled {
             let key = wantedCandlesKey
-            let visible = popoverVisible && tab == .markets
+            let visible = popoverVisible && tab == .chart
             let stale = Date().timeIntervalSince(lastCandleLoad) > 20
             if visible && (key != candlesKey || stale) {
                 await loadCandles(key: key)
@@ -268,6 +279,25 @@ final class AppStore: ObservableObject {
         } catch {
             lastCandleLoad = Date().addingTimeInterval(-14)      // retry in ~6s
             if candles.isEmpty { candlesError = error.localizedDescription }
+        }
+    }
+
+    /// Loads 24 hourly closes for each watchlist coin, refreshed every 5 minutes while visible.
+    private func sparkLoop() async {
+        while !Task.isCancelled {
+            if popoverVisible {
+                for coin in watchlist.prefix(15) {
+                    if let at = sparkLoadedAt[coin], Date().timeIntervalSince(at) < 300 { continue }
+                    sparkLoadedAt[coin] = Date()
+                    if let candles = try? await HyperliquidAPI.candles(coin: coin, interval: .h1, count: 24), candles.count > 1 {
+                        sparks[coin] = candles.map(\.c)
+                    } else {
+                        sparkLoadedAt[coin] = Date().addingTimeInterval(-240)       // retry in a minute
+                    }
+                    try? await Task.sleep(nanoseconds: 300_000_000)
+                }
+            }
+            try? await Task.sleep(nanoseconds: 2_000_000_000)
         }
     }
 
@@ -429,6 +459,23 @@ final class AppStore: ObservableObject {
 
     func addAlert(coin: String, price: Double, direction: AlertDirection, sound: String?, repeats: Bool, note: String) {
         alerts.insert(PriceAlert(coin: coin, direction: direction, price: price, sound: sound, repeats: repeats, note: note), at: 0)
+    }
+
+    /// Alert created by clicking the chart: direction follows from where the price is now.
+    func addAlertFromChart(coin: String, price raw: Double) {
+        let target = roundPrice(raw)
+        guard target > 0, let now = price(coin) else { return }
+        addAlert(coin: coin, price: target, direction: target >= now ? .above : .below, sound: nil, repeats: false, note: "")
+    }
+
+    /// Alert line dragged to a new price on the chart.
+    func moveAlert(_ id: UUID, to raw: Double) {
+        let target = roundPrice(raw)
+        guard target > 0, let i = alerts.firstIndex(where: { $0.id == id }) else { return }
+        alerts[i].price = target
+        if let now = price(alerts[i].coin) { alerts[i].direction = target >= now ? .above : .below }
+        alerts[i].enabled = true
+        alerts[i].armed = true
     }
 
     func deleteAlert(_ id: UUID) {

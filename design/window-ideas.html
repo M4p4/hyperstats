@@ -1,0 +1,336 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>HyperStats – window design ideas</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+  :root {
+    --page: #05090b; --bg: #091013; --card: #111a1e; --card-hi: #182328; --stroke: rgba(255,255,255,.07);
+    --text: rgba(255,255,255,.94); --dim: rgba(255,255,255,.56); --faint: rgba(255,255,255,.34);
+    --accent: #50d2c1; --up: #3dd9a4; --down: #f0647a; --warn: #fab84d;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--page); color: var(--text);
+    font: 13px/1.4 -apple-system, BlinkMacSystemFont, "SF Pro Text", "Helvetica Neue", sans-serif; -webkit-font-smoothing: antialiased; }
+  main { max-width: 1480px; margin: 0 auto; padding: 34px 24px 70px; }
+  h1 { font-size: 24px; margin: 0 0 4px; letter-spacing: -.01em; }
+  .intro { color: var(--dim); max-width: 78ch; margin: 0 0 26px; font-size: 14px; }
+  .gallery { display: grid; grid-template-columns: repeat(auto-fill, 440px); gap: 34px 28px; justify-content: center; }
+  .idea.wide { grid-column: span 2; }
+  .idea h2 { font-size: 15px; margin: 0 0 3px; display: flex; align-items: center; gap: 8px; }
+  .idea h2 .n { display: inline-grid; place-items: center; min-width: 24px; height: 24px; border-radius: 8px; background: rgba(80,210,193,.14); color: var(--accent); font-size: 12px; font-weight: 700; }
+  .idea > p { margin: 0 0 10px; color: var(--dim); font-size: 12.5px; min-height: 35px; max-width: 440px; }
+  .idea .try { color: var(--accent); }
+
+  /* The window, at its real size */
+  .pop { position: relative; width: 440px; height: 690px; background: var(--bg); border-radius: 14px; overflow: hidden;
+         border: 1px solid rgba(255,255,255,.1); box-shadow: 0 18px 50px rgba(0,0,0,.55); display: flex; flex-direction: column; }
+  .pop.wide { width: 908px; }
+  .body { flex: 1; overflow: hidden; padding: 0 14px 14px; display: flex; flex-direction: column; gap: 10px; }
+  .num { font-variant-numeric: tabular-nums; }
+  .up { color: var(--up); } .down { color: var(--down); } .warn { color: var(--warn); }
+  .dim { color: var(--dim); } .faint { color: var(--faint); }
+  .card { background: var(--card); border: 1px solid var(--stroke); border-radius: 12px; padding: 12px; }
+  .row { display: flex; align-items: center; gap: 10px; }
+  .sp { flex: 1; }
+  .coin { border-radius: 50%; flex: none; display: grid; place-items: center; font-weight: 800; color: #fff; overflow: hidden; }
+  .coin img { width: 100%; height: 100%; display: block; }
+  .pill { font-size: 9.5px; font-weight: 700; letter-spacing: .03em; padding: 2px 5px; border-radius: 9px; background: rgba(255,255,255,.08); color: var(--dim); white-space: nowrap; }
+  .pill.long { background: var(--up); color: var(--bg); } .pill.short { background: var(--down); color: var(--bg); }
+  .pill.acc { background: rgba(80,210,193,.14); color: var(--accent); }
+  .sec { font-size: 10.5px; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; color: var(--faint); display: flex; justify-content: space-between; padding: 0 2px; }
+  .sec span:last-child { letter-spacing: 0; text-transform: none; }
+
+  .head { display: flex; align-items: center; justify-content: space-between; padding: 14px 16px 12px; }
+  .head .title { font-size: 15px; font-weight: 700; display: flex; align-items: center; gap: 6px; }
+  .dot { width: 6px; height: 6px; border-radius: 50%; background: var(--up); box-shadow: 0 0 5px var(--up); }
+  .head .sub { font-size: 11px; color: var(--dim); margin-top: 3px; }
+  .head .cap { font-size: 9.5px; font-weight: 600; letter-spacing: .07em; color: var(--faint); text-align: right; }
+  .head .big { font-size: 19px; font-weight: 700; text-align: right; }
+  .icon-btn { width: 28px; height: 28px; border-radius: 8px; display: grid; place-items: center; background: rgba(255,255,255,.06); color: var(--dim); cursor: pointer; border: 0; padding: 0; }
+  .icon-btn.on { background: var(--accent); color: var(--bg); }
+  .icon-btn svg { width: 14px; height: 14px; }
+
+  .tabs { display: flex; gap: 2px; margin: 0 14px 10px; padding: 3px; background: var(--card); border: 1px solid var(--stroke); border-radius: 11px; flex: none; }
+  .tabs div { flex: 1; text-align: center; padding: 7px 0; font-size: 11.5px; font-weight: 600; color: var(--dim); border-radius: 8px; }
+  .tabs div.on { background: var(--accent); color: var(--bg); }
+  .tabs b { font-size: 9.5px; padding: 1px 5px; border-radius: 8px; background: rgba(80,210,193,.16); color: var(--accent); margin-left: 3px; }
+  .tabs .on b { background: transparent; border: 1px solid rgba(9,16,19,.45); color: var(--bg); }
+
+  .mk-name { font-size: 17px; font-weight: 700; }
+  .mk-price { font-size: 19px; font-weight: 700; text-align: right; }
+  .stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+  .stats .card { padding: 9px; }
+  .stats small { display: block; font-size: 10px; color: var(--faint); margin-bottom: 3px; }
+  .stats b { font-size: 12.5px; }
+  .ivs { display: flex; gap: 4px; margin-bottom: 6px; }
+  .ivs span { font-size: 11px; font-weight: 600; color: var(--dim); padding: 4px 9px; border-radius: 12px; }
+  .ivs span.on { background: rgba(80,210,193,.15); color: var(--accent); }
+  svg text { font-family: inherit; }
+
+  .p-top b.sym { font-size: 14px; }
+  .p-top .pnl { font-size: 15px; font-weight: 700; text-align: right; }
+  .p-top .roe { font-size: 11px; font-weight: 600; text-align: right; }
+  .cells { display: flex; justify-content: space-between; margin-top: 10px; }
+  .cells small { display: block; font-size: 10px; color: var(--faint); }
+  .cells b { font-size: 11.5px; }
+  .tpsl { display: flex; align-items: center; gap: 8px; padding: 6px 9px; border-radius: 8px; margin-top: 5px; font-size: 12px; font-weight: 600; }
+  .tpsl.tp { background: rgba(61,217,164,.08); } .tpsl.sl { background: rgba(240,100,122,.08); }
+  .tpsl small { font-size: 10.5px; font-weight: 500; color: var(--dim); }
+
+  .clickable { cursor: pointer; }
+  .sel { border-color: rgba(80,210,193,.55) !important; background: rgba(80,210,193,.07) !important; }
+  .mini-row { display: flex; align-items: center; gap: 9px; padding: 7px 8px; border-radius: 9px; border: 1px solid transparent; }
+  .mini-row b { font-size: 12.5px; }
+  .mini-row small { display: block; font-size: 10.5px; color: var(--faint); }
+
+  /* 2 strip */
+  .strip { display: flex; gap: 6px; margin: 0 14px 10px; flex: none; }
+  .chip { display: flex; align-items: center; gap: 6px; padding: 5px 9px 5px 5px; border-radius: 16px; background: var(--card); border: 1px solid var(--stroke); font-size: 11.5px; font-weight: 700; }
+
+  /* 5 risk bar */
+  .risk { margin-top: 12px; }
+  .risk .track { position: relative; height: 6px; border-radius: 3px; background: linear-gradient(90deg, var(--down), rgba(255,255,255,.14) 45%, rgba(255,255,255,.14) 55%, var(--up)); }
+  .risk .entry { position: absolute; top: -4px; width: 2px; height: 14px; background: rgba(255,255,255,.55); border-radius: 1px; }
+  .risk .now { position: absolute; top: -5px; width: 16px; height: 16px; margin-left: -8px; border-radius: 50%; background: #fff; border: 3px solid var(--bg); box-shadow: 0 0 0 1.5px #fff; transition: left .5s; }
+  .risk .ends { display: flex; justify-content: space-between; margin-top: 7px; font-size: 10.5px; font-weight: 600; }
+  .risk .ends small { font-weight: 500; color: var(--dim); }
+
+  /* 6 liq meter */
+  .ring { width: 46px; height: 46px; border-radius: 50%; display: grid; place-items: center; flex: none; }
+  .ring i { width: 36px; height: 36px; border-radius: 50%; background: var(--card); display: grid; place-items: center; font-style: normal; font-size: 10.5px; font-weight: 700; }
+
+  /* 7 table */
+  .seg { display: inline-flex; padding: 2px; border-radius: 8px; background: rgba(0,0,0,.3); }
+  .seg span { font-size: 11px; font-weight: 600; color: var(--dim); padding: 4px 9px; border-radius: 6px; cursor: pointer; }
+  .seg span.on { background: var(--accent); color: var(--bg); }
+  table { width: 100%; border-collapse: collapse; font-size: 11.5px; }
+  th { font-size: 9.5px; font-weight: 600; letter-spacing: .05em; text-transform: uppercase; color: var(--faint); text-align: right; padding: 0 6px 6px; }
+  th:first-child, td:first-child { text-align: left; padding-left: 10px; }
+  td { text-align: right; padding: 7px 6px; border-top: 1px solid var(--stroke); font-weight: 600; }
+  td:last-child, th:last-child { padding-right: 10px; }
+
+  /* 8 floating */
+  .float { position: absolute; right: 18px; bottom: 22px; width: 250px; border-radius: 12px; background: rgba(17,26,30,.96); border: 1px solid rgba(255,255,255,.16);
+           box-shadow: 0 16px 40px rgba(0,0,0,.7); overflow: hidden; }
+  .float .bar { display: flex; align-items: center; gap: 6px; padding: 7px 10px; font-size: 10.5px; font-weight: 600; color: var(--dim); background: rgba(255,255,255,.04); cursor: grab; }
+  .float .bar i { width: 9px; height: 9px; border-radius: 50%; background: #ff5f57; display: block; }
+  .veil { position: absolute; inset: 0; background: rgba(5,9,11,.55); pointer-events: none; }
+
+  /* 10 chart alerts */
+  .achart { position: relative; cursor: crosshair; }
+  .cross { position: absolute; left: 0; right: 0; height: 0; border-top: 1px dashed rgba(255,255,255,.6); pointer-events: none; }
+  .cross b { position: absolute; right: 0; top: -11px; background: var(--accent); color: var(--bg); font-size: 10.5px; padding: 3px 7px; border-radius: 6px; white-space: nowrap; }
+  .aline { position: absolute; left: 0; right: 0; border-top: 1.5px dashed #f5d547; }
+  .aline b { position: absolute; left: 6px; top: -10px; background: #f5d547; color: #1a1500; font-size: 10px; padding: 2px 6px; border-radius: 5px; cursor: ns-resize; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Ideas for the open window</h1>
+  <p class="intro">Ten directions, each drawn at the window's real size (440 × 690) with sample positions. Numbers drift live. Parts marked <span style="color:var(--accent)">Try it</span> respond to clicks or the mouse. Tell me the numbers you like.</p>
+  <section class="gallery" id="gallery"></section>
+</main>
+
+<script>
+// ---------- sample data ----------
+const P = [
+  { sym: 'BTC',  color: '#f7931a', long: true,  lev: 20, size: 0.05, entry: 54281, mark: 53944, tp: 56500, sl: 53200, liq: 51840, ch: -0.021 },
+  { sym: 'ETH',  color: '#627eea', long: false, lev: 25, size: 2.8,  entry: 1602.0, mark: 1614.4, tp: 1540, sl: 1650, liq: 1672, ch: -0.029 },
+  { sym: 'HYPE', color: '#50d2c1', long: true,  lev: 10, size: 310,  entry: 61.20, mark: 65.70, tp: 72.0, sl: 60.0, liq: 55.4, ch: 0.034 },
+  { sym: 'SOL',  color: '#9945ff', long: false, lev: 20, size: 45,   entry: 70.10, mark: 68.24, tp: 64.0, sl: 71.5, liq: 73.4, ch: -0.054 },
+];
+const W = [
+  { sym: 'ZEC', color: '#ecb244', mark: 882.80, ch: 0.1223 }, { sym: 'NVDA', color: '#76b900', mark: 151.08, ch: -0.0035, icon: 'xyz:NVDA' },
+  { sym: 'NEAR', color: '#00c08b', mark: 3.399, ch: 0.0962 }, { sym: 'XMR', color: '#ff6600', mark: 412.30, ch: 0.021 },
+  { sym: 'DOGE', color: '#c2a633', mark: 0.0938, ch: -0.012 },
+];
+const all = [...P, ...W];
+const bySym = s => all.find(m => m.sym === s);
+const state = { sel: 'BTC', dense: true, pinned: true, range: 'W' };
+
+const pnl = p => (p.mark - p.entry) * p.size * (p.long ? 1 : -1);
+const margin = p => p.entry * p.size / p.lev;
+const roe = p => pnl(p) / margin(p);
+const total = () => P.reduce((s, p) => s + pnl(p), 0);
+const equity = () => 12480 + total();
+
+const en = 'en-US';
+const px = v => v.toLocaleString(en, v >= 10000 ? { maximumFractionDigits: 0 } : v >= 1000 ? { minimumFractionDigits: 1, maximumFractionDigits: 1 } : v >= 100 ? { minimumFractionDigits: 2, maximumFractionDigits: 2 } : v >= 1 ? { minimumFractionDigits: 3, maximumFractionDigits: 3 } : { minimumFractionDigits: 4, maximumFractionDigits: 4 });
+const usd = (v, signed) => (v < 0 ? '-' : signed ? '+' : '') + '$' + Math.abs(v).toLocaleString(en, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const pct = (r, d = 2) => (r < 0 ? '-' : '+') + Math.abs(r * 100).toFixed(d) + '%';
+const cls = v => (v < 0 ? 'down' : 'up');
+const coin = (m, s = 24) => `<span class="coin" style="width:${s}px;height:${s}px;font-size:${s * .5}px;background:${m.color}"><img src="https://app.hyperliquid.xyz/coins/${m.icon || m.sym}.svg" alt="" onerror="this.replaceWith(document.createTextNode('${m.sym[0]}'))"></span>`;
+// live-bound value: updated in place every tick
+const live = (kind, sym, extra = '') => `<span class="num ${extra}" data-b="${kind}:${sym || ''}"></span>`;
+
+// ---------- small drawings ----------
+function rng(seed) { let s = 0; for (const c of seed) s = (s * 31 + c.charCodeAt(0)) >>> 0; return () => (s = (s * 1664525 + 1013904223) >>> 0) / 4294967296; }
+function candles(m, n = 56) {
+  const r = rng(m.sym), out = []; let c = m.mark * (1 - m.ch * 1.2);
+  for (let i = 0; i < n; i++) {
+    const drift = (m.mark - c) / (n - i) , o = c; c = o + drift + (r() - .5) * m.mark * .008;
+    if (i === n - 1) c = m.mark;
+    out.push({ o, c, h: Math.max(o, c) + r() * m.mark * .003, l: Math.min(o, c) - r() * m.mark * .003 });
+  }
+  return out;
+}
+function chart(m, w, h, levels = []) {
+  const cs = candles(m), lo = Math.min(...cs.map(c => c.l)), hi = Math.max(...cs.map(c => c.h));
+  const pad = (hi - lo) * .08, min = lo - pad, max = hi + pad, pw = w - 46;
+  const y = v => (h - 16) * (1 - (v - min) / (max - min)), step = pw / cs.length;
+  let s = `<svg width="${w}" height="${h}" viewBox="0 0 ${w} ${h}" data-min="${min}" data-max="${max}" data-ph="${h - 16}">`;
+  for (let i = 0; i <= 4; i++) { const v = min + (max - min) * i / 4, yy = y(v); s += `<line x1="0" x2="${pw}" y1="${yy}" y2="${yy}" stroke="rgba(255,255,255,.05)"/><text x="${pw + 5}" y="${yy + 3}" font-size="9" fill="rgba(255,255,255,.34)">${px(v)}</text>`; }
+  cs.forEach((c, i) => { const x = i * step + step / 2, col = c.c >= c.o ? '#3dd9a4' : '#f0647a';
+    s += `<line x1="${x}" x2="${x}" y1="${y(c.h)}" y2="${y(c.l)}" stroke="${col}"/><rect x="${x - step * .32}" y="${y(Math.max(c.o, c.c))}" width="${step * .64}" height="${Math.max(1, Math.abs(y(c.o) - y(c.c)))}" fill="${col}"/>`; });
+  for (const [label, v, col] of levels) if (v > min && v < max) s += `<line x1="0" x2="${pw}" y1="${y(v)}" y2="${y(v)}" stroke="${col}" stroke-dasharray="4 3"/><text x="3" y="${y(v) - 3}" font-size="9" font-weight="600" fill="${col}">${label} ${px(v)}</text>`;
+  ['20:00', '02:00', '08:00', '14:00'].forEach((t, i) => s += `<text x="${pw * (i + .4) / 4}" y="${h - 2}" font-size="9" fill="rgba(255,255,255,.34)">${t}</text>`);
+  return s + '</svg>';
+}
+const posLevels = p => [['Entry', p.entry, '#50d2c1'], ['TP', p.tp, '#3dd9a4'], ['SL', p.sl, '#f0647a']];
+function spark(m, w = 64, h = 22) {
+  const cs = candles(m, 24).map(c => c.c), lo = Math.min(...cs), hi = Math.max(...cs);
+  const pts = cs.map((v, i) => `${(i * w / (cs.length - 1)).toFixed(1)},${(h - 2 - (v - lo) / (hi - lo || 1) * (h - 4)).toFixed(1)}`).join(' ');
+  return `<svg width="${w}" height="${h}"><polyline points="${pts}" fill="none" stroke="${m.ch < 0 ? '#f0647a' : '#3dd9a4'}" stroke-width="1.5" stroke-linejoin="round" stroke-linecap="round"/></svg>`;
+}
+const I = {
+  bell: '<svg viewBox="0 0 16 16" fill="currentColor"><path d="M8 1.500a4 4 0 0 0-4 4v2.600L2.700 10.600a.700.700 0 0 0 .600 1h9.400a.700.700 0 0 0 .600-1L12 8.100V5.500a4 4 0 0 0-4-4Zm-1.700 11.300a1.800 1.800 0 0 0 3.400 0Z"/></svg>',
+  gear: '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="8" cy="8" r="2.300"/><path d="M8 1.500v2M8 12.500v2M1.500 8h2M12.500 8h2M3.400 3.400l1.400 1.400M11.200 11.200l1.400 1.400M3.400 12.600l1.400-1.400M11.200 4.800l1.400-1.400" stroke-linecap="round"/></svg>',
+  pin: '<svg viewBox="0 0 16 16" fill="currentColor"><path d="M10.200 1.300 14.700 5.800l-1.200.600-2.300 2.300.200 3.100-1 1-2.800-2.800-3.900 3.900-.700-.700 3.900-3.900L4.100 6.500l1-1 3.100.200 2.300-2.300Z"/></svg>',
+};
+
+// ---------- shared pieces ----------
+const head = (right = '') => `<div class="head"><div><div class="title">HyperStats <span class="dot"></span></div><div class="sub">0x71c4…9a3f · Equity ${live('equity')}</div></div>
+  <div class="row" style="gap:12px"><div><div class="cap">UNREALIZED PNL</div><div class="big">${live('total')}</div></div>${right}</div></div>`;
+const tabs = on => `<div class="tabs">${['Markets', 'Portfolio', 'Alerts', 'Settings'].map((t, i) => `<div class="${i === on ? 'on' : ''}">${t}${i === 1 ? ` <b>${P.length}</b>` : i === 2 ? ' <b>2</b>' : ''}</div>`).join('')}</div>`;
+const marketHead = m => `<div class="card row">${coin(m, 34)}<div><div class="mk-name">${m.sym} <span class="faint" style="font-size:11px">▾</span></div><div class="row" style="gap:4px;margin-top:2px"><span class="pill">PERP</span><span class="pill acc">${m.lev || 10}x</span></div></div>
+  <span class="sp"></span><div><div class="mk-price">${live('mark', m.sym)}</div><div class="num ${cls(m.ch)}" style="font-size:11.5px;font-weight:600;text-align:right">${pct(m.ch)} 24h</div></div></div>`;
+const chartCard = (m, h = 230, levels) => `<div class="card" style="padding:10px"><div class="ivs"><span>5m</span><span class="on">15m</span><span>1h</span><span>4h</span><span>1d</span></div>${chart(m, 396, h, levels || (P.includes(m) ? posLevels(m) : []))}</div>`;
+const posTop = p => `<div class="row p-top">${coin(p, 30)}<div><div class="row" style="gap:5px"><b class="sym">${p.sym}</b><span class="pill ${p.long ? 'long' : 'short'}">${p.long ? 'LONG' : 'SHORT'}</span><span class="pill">${p.lev}x cross</span></div>
+  <div class="num dim" style="font-size:11px;margin-top:3px">${p.size} ${p.sym} · ${usd(p.mark * p.size)}</div></div><span class="sp"></span><div><div class="pnl">${live('pnl', p.sym)}</div><div class="roe">${live('roe', p.sym)}</div></div></div>`;
+const cells = p => `<div class="cells"><div><small>Entry</small><b class="num">${px(p.entry)}</b></div><div><small>Mark</small><b>${live('mark', p.sym)}</b></div><div><small>Liq. price</small><b class="num warn">${px(p.liq)}</b></div><div><small>Margin</small><b class="num">${usd(margin(p))}</b></div></div>`;
+const tpsl = p => `<div class="tpsl tp"><span class="pill long">TP</span><span class="num">${px(p.tp)}</span><small class="num">${pct((p.tp - p.mark) / p.mark)}</small><span class="sp"></span><span class="num up">est. ${usd(Math.abs(p.tp - p.entry) * p.size, true)}</span></div>
+  <div class="tpsl sl"><span class="pill short">SL</span><span class="num">${px(p.sl)}</span><small class="num">${pct((p.sl - p.mark) / p.mark)}</small><span class="sp"></span><span class="num down">est. ${usd(-Math.abs(p.sl - p.entry) * p.size, true)}</span></div>`;
+const miniRow = (p, sel) => `<div class="mini-row clickable ${sel ? 'sel' : ''}" data-pick="${p.sym}">${coin(p, 24)}<div><b>${p.sym}</b> <span class="pill ${p.long ? 'long' : 'short'}">${p.long ? 'L' : 'S'} ${p.lev}x</span><small class="num">${p.size} @ ${px(p.entry)}</small></div><span class="sp"></span><div style="text-align:right"><b>${live('pnl', p.sym)}</b><small>${live('roe', p.sym)}</small></div></div>`;
+const riskT = p => Math.min(1, Math.max(0, (p.mark - p.sl) / (p.tp - p.sl)));
+
+// ---------- the ten ideas ----------
+const ideas = [
+  { title: 'Dashboard home', desc: 'No tabs for the main things: summary, your positions, then the chart of the one you tap. Alerts and Settings sit behind header icons.', tryIt: 'tap a position',
+    html: () => { const p = bySym(state.sel); return head(`<button class="icon-btn">${I.bell}</button><button class="icon-btn">${I.gear}</button>`) + `<div class="body">
+      <div class="sec"><span>Positions</span><span>${P.length} open</span></div>
+      <div class="card" style="padding:5px">${P.map(x => miniRow(x, x === p)).join('')}</div>
+      <div class="sec"><span>${p.sym} chart</span><span class="num">${px(p.mark)}</span></div>
+      ${chartCard(p, 190)}
+      <div class="card" style="padding:9px 12px">${tpsl(p)}</div></div>`; } },
+
+  { title: 'Position strip', desc: 'A row of position chips pinned under the header on every tab. Tap one and the chart switches to it.', tryIt: 'tap a chip',
+    html: () => { const p = bySym(state.sel); return head() + `<div class="strip">${P.map(x => `<div class="chip clickable ${x === p ? 'sel' : ''}" data-pick="${x.sym}">${coin(x, 18)}${live('pnlshort', x.sym)}</div>`).join('')}</div>` + tabs(0) + `<div class="body">
+      ${marketHead(p)}
+      <div class="stats"><div class="card"><small>24h Volume</small><b class="num">$12.9B</b></div><div class="card"><small>Open Interest</small><b class="num">$2.61B</b></div><div class="card"><small>Funding / 1h</small><b class="num up">+0.0013%</b></div></div>
+      ${chartCard(p, 240)}
+      <div class="card">${posTop(p)}</div></div>`; } },
+
+  { title: 'Wide split view', wide: true, desc: 'A wider window: positions and watchlist stay on the left, chart and details on the right. Nothing to switch between.', tryIt: 'tap any row',
+    html: () => { const m = bySym(state.sel), isPos = P.includes(m); return head(`<button class="icon-btn">${I.bell}</button><button class="icon-btn">${I.gear}</button>`) + `<div class="body" style="flex-direction:row;gap:12px">
+      <div style="width:300px;display:flex;flex-direction:column;gap:8px">
+        <div class="sec"><span>Positions</span><span>${P.length}</span></div>
+        <div class="card" style="padding:5px">${P.map(x => miniRow(x, x === m)).join('')}</div>
+        <div class="sec"><span>Watchlist</span><span>★</span></div>
+        <div class="card" style="padding:5px">${W.slice(0, 4).map(x => `<div class="mini-row clickable ${x === m ? 'sel' : ''}" data-pick="${x.sym}">${coin(x, 24)}<b>${x.sym}</b><span class="sp"></span>${spark(x, 54, 20)}<div style="text-align:right;min-width:62px"><b class="num">${px(x.mark)}</b><small class="num ${cls(x.ch)}">${pct(x.ch)}</small></div></div>`).join('')}</div>
+      </div>
+      <div style="flex:1;display:flex;flex-direction:column;gap:10px">
+        ${marketHead(m)}
+        <div class="card" style="padding:10px"><div class="ivs"><span>5m</span><span class="on">15m</span><span>1h</span><span>4h</span><span>1d</span></div>${chart(m, 546, 300, isPos ? posLevels(m) : [])}</div>
+        ${isPos ? `<div class="card">${posTop(m)}${cells(m)}${tpsl(m)}</div>` : `<div class="card dim" style="font-size:12px">No position in ${m.sym}. <span style="color:var(--accent)">Set alert</span></div>`}
+      </div></div>`; } },
+
+  { title: 'Watchlist with sparklines', desc: 'Favorites as a list with a tiny 24h line, price and change. This is the Markets start screen; the chart opens when you pick one.',
+    html: () => head() + tabs(0) + `<div class="body"><div class="sec"><span>Watchlist</span><span>Edit</span></div>
+      <div class="card" style="padding:5px">${[...P, ...W].map(x => `<div class="mini-row">${coin(x, 26)}<div style="width:92px"><b>${x.sym}</b> ${P.includes(x) ? '<span class="pill acc">OPEN</span>' : ''}<small>Vol $${(x.mark * 13 % 900 + 60).toFixed(0)}M</small></div>${spark(x, 96, 26)}<span class="sp"></span><div style="text-align:right"><b>${live('mark', x.sym)}</b><small class="num ${cls(x.ch)}">${pct(x.ch)}</small></div></div>`).join('')}</div>
+      <div class="card row dim" style="font-size:12px;justify-content:center;padding:9px">＋ Add market</div></div>` },
+
+  { title: 'Risk bar per position', desc: 'Each position gets a bar from stop loss to take profit, with entry marked and a dot for the current price. You see how close each side is.',
+    html: () => head() + tabs(1) + `<div class="body"><div class="sec"><span>Positions</span><span>${P.length} open</span></div>
+      ${P.slice(0, 3).map(p => `<div class="card">${posTop(p)}<div class="risk"><div class="track"><span class="entry" style="left:${riskT({ ...p, mark: p.entry }) * 100}%"></span><span class="now" data-b="risk:${p.sym}"></span></div>
+        <div class="ends"><span class="down num">SL ${px(p.sl)} <small>${pct((p.sl - p.mark) / p.mark, 1)}</small></span><span class="faint num">entry ${px(p.entry)}</span><span class="up num"><small>${pct((p.tp - p.mark) / p.mark, 1)}</small> TP ${px(p.tp)}</span></div></div></div>`).join('')}</div>` },
+
+  { title: 'Liquidation meter', desc: 'A gauge on each position for the distance to liquidation, turning orange and then red as it gets close.',
+    html: () => head() + tabs(1) + `<div class="body"><div class="sec"><span>Positions</span><span>${P.length} open</span></div>
+      ${P.map((p, i) => { const d = Math.abs(p.mark - p.liq) / p.mark, f = Math.min(1, d * p.lev), col = f > .6 ? 'var(--up)' : f > .3 ? 'var(--warn)' : 'var(--down)';
+        return `<div class="card"><div class="row">${coin(p, 30)}<div><div class="row" style="gap:5px"><b style="font-size:14px">${p.sym}</b><span class="pill ${p.long ? 'long' : 'short'}">${p.long ? 'LONG' : 'SHORT'}</span><span class="pill">${p.lev}x</span></div><div class="num dim" style="font-size:11px;margin-top:3px">Liq. at <span class="warn">${px(p.liq)}</span></div></div>
+          <span class="sp"></span><div style="text-align:right;margin-right:4px"><div style="font-size:15px;font-weight:700">${live('pnl', p.sym)}</div><div style="font-size:11px;font-weight:600">${live('roe', p.sym)}</div></div>
+          <div class="ring" style="background:conic-gradient(${col} ${f * 360}deg, rgba(255,255,255,.1) 0)"><i class="num" style="color:${col}">${(d * 100).toFixed(1)}%</i></div></div></div>`; }).join('')}
+      <div class="faint" style="font-size:11px;padding:0 2px">The ring shows how far price is from liquidation.</div></div>` },
+
+  { title: 'Compact table mode', desc: 'A density switch: positions as one-line rows instead of cards, so ten or more fit without scrolling.', tryIt: 'switch Cards / Table',
+    html: () => head() + tabs(1) + `<div class="body"><div class="row"><div class="sec" style="flex:1"><span>Positions</span></div><div class="seg"><span class="${state.dense ? '' : 'on'}" data-dense="0">Cards</span><span class="${state.dense ? 'on' : ''}" data-dense="1">Table</span></div></div>
+      ${state.dense ? `<div class="card" style="padding:10px 0 2px"><table><tr><th>Market</th><th>Size</th><th>Entry</th><th>Mark</th><th>PnL</th><th>ROE</th></tr>
+        ${[...P, ...P.map(p => ({ ...p, clone: true }))].map(p => `<tr><td><span class="row" style="gap:6px">${coin(p, 16)}${p.sym}<span class="${p.long ? 'up' : 'down'}" style="font-size:9.5px">${p.long ? 'L' : 'S'}${p.lev}</span></span></td><td class="num dim">${p.size}</td><td class="num dim">${px(p.entry)}</td><td>${live('mark', p.sym)}</td><td>${live('pnl', p.sym)}</td><td>${live('roe', p.sym)}</td></tr>`).join('')}</table></div>`
+      : P.slice(0, 3).map(p => `<div class="card">${posTop(p)}${cells(p)}</div>`).join('')}</div>` },
+
+  { title: 'Pin as floating window', desc: 'A pin button detaches a small always-on-top panel that stays open while you work in other apps.', tryIt: 'click the pin',
+    html: () => { const p = P[0]; return head(`<button class="icon-btn ${state.pinned ? 'on' : ''}" data-pin="1" title="Pin">${I.pin}</button>`) + tabs(0) + `<div class="body">${marketHead(p)}${chartCard(p, 240)}<div class="card">${posTop(p)}</div></div>
+      ${state.pinned ? `<div class="veil"></div><div class="float"><div class="bar"><i></i>Pinned · stays on top</div><div style="padding:4px">${P.map(x => `<div class="mini-row" style="padding:5px 8px">${coin(x, 20)}<b>${x.sym}</b><span class="sp"></span><b>${live('pnl', x.sym)}</b></div>`).join('')}</div></div>` : ''}`; } },
+
+  { title: 'PnL history', desc: 'Today\'s PnL and an equity curve for day, week or month at the top of Portfolio, not just the current unrealized number.', tryIt: 'switch D / W / M',
+    html: () => { const r = rng('eq' + state.range), n = 40, pts = []; let v = 50;
+      for (let i = 0; i < n; i++) { v += (r() - .44) * 9; pts.push(v); }
+      const lo = Math.min(...pts), hi = Math.max(...pts), X = i => i * 396 / (n - 1), Y = q => 96 - (q - lo) / (hi - lo) * 86;
+      const line = pts.map((q, i) => `${X(i).toFixed(1)},${Y(q).toFixed(1)}`).join(' ');
+      const gain = { D: 184.2, W: 912.6, M: 2480.9 }[state.range];
+      return head() + tabs(1) + `<div class="body"><div class="card"><div class="row"><div><div class="faint" style="font-size:10.5px">${{ D: 'Today', W: 'This week', M: 'This month' }[state.range]}</div><div class="num up" style="font-size:22px;font-weight:700">${usd(gain, true)}</div></div><span class="sp"></span>
+        <div class="seg">${['D', 'W', 'M'].map(k => `<span class="${state.range === k ? 'on' : ''}" data-range="${k}">${k}</span>`).join('')}</div></div>
+        <svg width="396" height="100" style="margin-top:8px"><defs><linearGradient id="g" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3dd9a4" stop-opacity=".35"/><stop offset="1" stop-color="#3dd9a4" stop-opacity="0"/></linearGradient></defs>
+          <polygon points="0,100 ${line} 396,100" fill="url(#g)"/><polyline points="${line}" fill="none" stroke="#3dd9a4" stroke-width="1.8" stroke-linejoin="round"/></svg>
+        <div class="cells" style="margin-top:6px"><div><small>Equity</small><b>${live('equity')}</b></div><div><small>Realized</small><b class="num up">${usd(gain * .62, true)}</b></div><div><small>Fees</small><b class="num">${usd(gain * .04)}</b></div><div><small>Funding</small><b class="num down">${usd(-gain * .015, true)}</b></div></div></div>
+      <div class="sec"><span>Positions</span><span>${P.length} open</span></div>
+      ${P.slice(0, 2).map(p => `<div class="card">${posTop(p)}${cells(p)}</div>`).join('')}</div>`; } },
+
+  { title: 'Alerts from the chart', desc: 'Move over the chart to see a price line, click to create an alert at that price. Existing alert lines can be dragged.', tryIt: 'move the mouse over the chart',
+    html: () => { const p = P[0]; return head() + tabs(0) + `<div class="body">${marketHead(p)}
+      <div class="card" style="padding:10px"><div class="ivs"><span>5m</span><span class="on">15m</span><span>1h</span><span>4h</span><span>1d</span></div>
+        <div class="achart" id="achart">${chart(p, 396, 300, [['Entry', p.entry, '#50d2c1']])}<div class="aline" style="top:58px"><b>⋮⋮ Alert 55,000</b></div><div class="cross" id="cross" style="top:150px"><b>＋ Alert at 54,120</b></div></div></div>
+      <div class="card row" style="padding:9px 12px;font-size:12px"><span style="color:#f5d547">●</span><b>BTC above 55,000</b><span class="sp"></span><span class="dim num">+1.96% away</span></div></div>`; } },
+];
+
+// ---------- render + live updates ----------
+const gallery = document.getElementById('gallery');
+function render() {
+  gallery.innerHTML = ideas.map((idea, i) => `<article class="idea ${idea.wide ? 'wide' : ''}"><h2><span class="n">${i + 1}</span>${idea.title}</h2>
+    <p>${idea.desc}${idea.tryIt ? ` <span class="try">Try it: ${idea.tryIt}.</span>` : ''}</p><div class="pop ${idea.wide ? 'wide' : ''}">${idea.html()}</div></article>`).join('');
+  bind();
+}
+function bind() {
+  for (const el of document.querySelectorAll('[data-b]')) {
+    const [kind, sym] = el.dataset.b.split(':'), m = sym ? bySym(sym) : null;
+    let text = '', value = null;
+    if (kind === 'pnl') { value = pnl(m); text = usd(value, true); }
+    else if (kind === 'pnlshort') { value = pnl(m); text = (value < 0 ? '-' : '+') + '$' + Math.abs(value).toFixed(0); }
+    else if (kind === 'roe') { value = roe(m); text = pct(value); }
+    else if (kind === 'mark') text = px(m.mark);
+    else if (kind === 'total') { value = total(); text = usd(value, true); }
+    else if (kind === 'equity') text = usd(equity());
+    else if (kind === 'risk') { el.style.left = riskT(m) * 100 + '%'; continue; }
+    el.textContent = text;
+    if (value !== null) { el.classList.toggle('up', value >= 0); el.classList.toggle('down', value < 0); }
+  }
+}
+gallery.addEventListener('click', e => {
+  const pick = e.target.closest('[data-pick]'), dense = e.target.closest('[data-dense]'), range = e.target.closest('[data-range]'), pin = e.target.closest('[data-pin]');
+  if (pick) state.sel = pick.dataset.pick; else if (dense) state.dense = dense.dataset.dense === '1';
+  else if (range) state.range = range.dataset.range; else if (pin) state.pinned = !state.pinned; else return;
+  render();
+});
+gallery.addEventListener('mousemove', e => {
+  const box = e.target.closest('#achart'); if (!box) return;
+  const svg = box.querySelector('svg'), r = svg.getBoundingClientRect(), ph = +svg.dataset.ph;
+  const yy = Math.min(ph, Math.max(0, e.clientY - r.top)), v = +svg.dataset.max - (+svg.dataset.max - +svg.dataset.min) * yy / ph;
+  const cross = box.querySelector('#cross'); cross.style.top = yy + 'px'; cross.querySelector('b').textContent = '＋ Alert at ' + px(v);
+});
+setInterval(() => { for (const m of all) m.mark *= 1 + (Math.random() - .5) * .0012; bind(); }, 1200);
+render();
+</script>
+</body>
+</html>
