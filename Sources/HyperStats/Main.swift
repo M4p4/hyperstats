@@ -69,7 +69,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 final class StatusBarController: NSObject, NSPopoverDelegate {
     private enum Entry: Equatable {
         case market(String)
-        case total
     }
 
     private let store: AppStore
@@ -130,14 +129,14 @@ final class StatusBarController: NSObject, NSPopoverDelegate {
         if s.rotationSource != .favorites {
             coins += store.positions.map(\.coin)
         }
-        if s.rotationSource != .positions {
+        // With no open positions, fall back to favorites so the item is never empty.
+        if s.rotationSource != .positions || coins.isEmpty {
             let known = Set(store.markets.map(\.name))
             for f in s.favorites where !coins.contains(f) && (known.isEmpty || known.contains(f)) {
                 coins.append(f)
             }
         }
         var out = coins.map(Entry.market)
-        if s.includeTotalPnl && !store.positions.isEmpty { out.append(.total) }
         if out.isEmpty { out = [.market(s.selectedCoin)] }
         return out
     }
@@ -209,11 +208,6 @@ final class StatusBarController: NSObject, NSPopoverDelegate {
                 bottom = fmtPct(ch)
                 bottomValue = ch
             }
-        case .total:
-            iconKey = "total"
-            top = "Total PnL"
-            bottom = fmtCompactSigned(store.totalUnrealizedPnl)
-            bottomValue = store.totalUnrealizedPnl
         }
         if store.activeAlarm != nil { top = "🔔 " + top }
 
@@ -223,7 +217,6 @@ final class StatusBarController: NSObject, NSPopoverDelegate {
         lastSignature = signature
         lastText = bottom.isEmpty ? top : "\(top) / \(bottom)"
 
-        let isTotal = entry == .total
         let valueColor = bottomValue.map { NSColor($0 >= 0 ? Theme.up : Theme.down) } ?? NSColor.labelColor
         let height = NSStatusBar.system.thickness
         let iconSide: CGFloat = 16
@@ -240,16 +233,7 @@ final class StatusBarController: NSObject, NSPopoverDelegate {
 
         let image = NSImage(size: size, flipped: false) { rect in
             let iconRect = NSRect(x: 0, y: (rect.height - iconSide) / 2, width: iconSide, height: iconSide)
-            if isTotal {
-                let cfg = NSImage.SymbolConfiguration(pointSize: 13, weight: .semibold)
-                    .applying(NSImage.SymbolConfiguration(paletteColors: [.labelColor]))
-                if let symbol = NSImage(systemSymbolName: "chart.pie.fill", accessibilityDescription: nil)?.withSymbolConfiguration(cfg) {
-                    let ss = symbol.size
-                    symbol.draw(in: NSRect(x: (iconSide - ss.width) / 2, y: (rect.height - ss.height) / 2, width: ss.width, height: ss.height))
-                }
-            } else {
-                icon?.draw(in: iconRect)
-            }
+            icon?.draw(in: iconRect)
             let x = iconSide + gap
             if single {
                 NSAttributedString(string: top, attributes: [.font: topFont, .foregroundColor: NSColor.labelColor])
