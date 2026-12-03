@@ -11,6 +11,10 @@ struct SettingsTab: View {
         ScrollView {
             VStack(spacing: 10) {
                 walletSection
+                VStack(alignment: .leading, spacing: 6) {
+                    SectionTitle(title: "Menu bar layout")
+                    BarConfigurator()
+                }
                 menuBarSection
                 soundSection
                 generalSection
@@ -72,7 +76,7 @@ struct SettingsTab: View {
 
     private var menuBarSection: some View {
         VStack(alignment: .leading, spacing: 6) {
-            SectionTitle(title: "Menu bar")
+            SectionTitle(title: "Menu bar rotation")
             VStack(spacing: 0) {
                 row("Rotate through") {
                     Picker("", selection: $store.settings.rotationSource) {
@@ -92,12 +96,6 @@ struct SettingsTab: View {
                             .frame(width: 26, alignment: .trailing)
                     }
                 }
-                divider
-                toggleRow("Show price", $store.settings.showPrice)
-                divider
-                toggleRow("Show position PnL", $store.settings.showPnl)
-                divider
-                toggleRow("Show 24h change when there is no position", $store.settings.showDayChange)
             }
             .card(padding: 0)
             Text("Each position is shown in turn with its own PnL. Favorites (the ★ markets) are used when you have no open positions.")

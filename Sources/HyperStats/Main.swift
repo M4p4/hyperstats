@@ -180,79 +180,30 @@ final class StatusBarController: NSObject, NSPopoverDelegate {
 
     // MARK: Rendering
 
-    /// Compact two-line layout: icon, then "SYM price" over the PnL (or 24h change).
+    /// Draws the current entry using the layout the user configured in Settings.
     private func render() {
         guard let button = item.button else { return }
         let list = entries()
         if index >= list.count { index = 0 }
         let entry = list[index]
         currentEntry = entry
+        guard case .market(let coin) = entry else { return }
 
         let s = store.settings
-        var top = ""
-        var bottom = ""
-        var bottomValue: Double?
-        var icon: NSImage?
-        var iconKey = ""
+        var content = BarContent(context: store.barContext(for: coin), settings: s)
+        if store.activeAlarm != nil { content.prependBell() }
 
-        switch entry {
-        case .market(let coin):
-            icon = IconCache.shared.menuBarIcon(for: coin)
-            iconKey = coin + (IconCache.shared.images[coin] == nil ? "?" : "!")
-            top = Market.symbol(of: coin)
-            if s.showPrice, let p = store.price(coin) { top += " \(fmtPrice(p))" }
-            if s.showPnl, let pos = store.position(coin) {
-                bottom = fmtCompactSigned(pos.unrealizedPnl)
-                bottomValue = pos.unrealizedPnl
-            } else if s.showDayChange, let ch = store.dayChange(coin) {
-                bottom = fmtPct(ch)
-                bottomValue = ch
-            }
-        }
-        if store.activeAlarm != nil { top = "🔔 " + top }
-
+        let iconKey = s.barShowIcon ? coin + (IconCache.shared.images[coin] == nil ? "?" : "!") : "-"
         let appearance = button.effectiveAppearance.name.rawValue
-        let signature = [iconKey, top, bottom, appearance].joined(separator: "|")
+        let signature = [iconKey, content.signature, appearance].joined(separator: "|")
         guard signature != lastSignature else { return }
         lastSignature = signature
-        lastText = bottom.isEmpty ? top : "\(top) / \(bottom)"
+        lastText = content.plainText
 
-        let valueColor = bottomValue.map { NSColor($0 >= 0 ? Theme.up : Theme.down) } ?? NSColor.labelColor
-        let height = NSStatusBar.system.thickness
-        let iconSide: CGFloat = 16
-        let gap: CGFloat = 5
-
-        // One line gets normal menu bar type; two lines share the height in small type.
-        let single = bottom.isEmpty
-        let topFont = NSFont.monospacedDigitSystemFont(ofSize: single ? 12.5 : 9.5, weight: single ? .medium : .semibold)
-        let bottomFont = NSFont.monospacedDigitSystemFont(ofSize: 10, weight: .bold)
-        let topSize = NSAttributedString(string: top, attributes: [.font: topFont]).size()
-        let bottomSize = NSAttributedString(string: bottom, attributes: [.font: bottomFont]).size()
-        let textWidth = ceil(max(topSize.width, bottomSize.width))
-        let size = NSSize(width: iconSide + gap + textWidth + 1, height: height)
-
-        let image = NSImage(size: size, flipped: false) { rect in
-            let iconRect = NSRect(x: 0, y: (rect.height - iconSide) / 2, width: iconSide, height: iconSide)
-            icon?.draw(in: iconRect)
-            let x = iconSide + gap
-            if single {
-                NSAttributedString(string: top, attributes: [.font: topFont, .foregroundColor: NSColor.labelColor])
-                    .draw(at: NSPoint(x: x, y: (rect.height - topSize.height) / 2))
-            } else {
-                let overlap: CGFloat = 2.5
-                let block = topSize.height + bottomSize.height - overlap
-                let y0 = (rect.height - block) / 2
-                NSAttributedString(string: bottom, attributes: [.font: bottomFont, .foregroundColor: valueColor])
-                    .draw(at: NSPoint(x: x, y: y0))
-                NSAttributedString(string: top, attributes: [.font: topFont, .foregroundColor: NSColor.labelColor.withAlphaComponent(0.85)])
-                    .draw(at: NSPoint(x: x, y: y0 + bottomSize.height - overlap))
-            }
-            return true
-        }
-        image.isTemplate = false
+        let icon = s.barShowIcon ? IconCache.shared.menuBarIcon(for: coin) : nil
         button.imagePosition = .imageOnly
         button.attributedTitle = NSAttributedString(string: "")
-        button.image = image
+        button.image = MenuBarRenderer.image(icon: icon, content: content, height: NSStatusBar.system.thickness)
         button.toolTip = "HyperStats · " + lastText
     }
 

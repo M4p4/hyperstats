@@ -6,9 +6,11 @@ It never asks for a private key and cannot trade or move funds.
 
 ## What it does
 
-- **Menu bar** – shows your open positions one after another in a compact two-line item: coin icon,
-  symbol and price on top, that position's PnL below. Favorite markets can be added to the rotation
-  (with their 24h change) and are used when you have no open positions.
+- **Menu bar** – shows your open positions one after another, each with its own PnL. Favorite
+  markets can be added to the rotation and are used when you have no open positions.
+- **Layout configurator** – in Settings, build the menu bar item from drag-and-drop blocks (symbol,
+  price, PnL, ROE, side, leverage, 24h change, labels, …) on one or two lines, separately for
+  markets with and without a position. Three layouts are built in and you can save your own.
 - **Markets** – searchable selector for every perp market (core and builder dexes such as XYZ),
   candlestick chart (5m–1d) with your entry, liquidation, TP/SL and alert levels drawn on it.
 - **Portfolio** – equity, margin and every open position with its stop losses and take profits
