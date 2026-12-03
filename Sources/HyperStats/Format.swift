@@ -45,16 +45,15 @@ func fmtCompactUSD(_ v: Double?) -> String {
     }
 }
 
-/// Signed amount for the menu bar. `compact` keeps it exact while short and abbreviates
-/// beyond that: "+12.40", "-182", "+12,480", "-173.2K", "+4.93M". `dollar` adds "$".
-func fmtBarMoney(_ v: Double?, dollar: Bool = false, compact: Bool = true) -> String {
+/// Signed amount for the menu bar: exact while short, abbreviated beyond that:
+/// "+12.40", "-182", "+12,480", "-173.2K", "+4.93M". `dollar` adds "$".
+func fmtBarMoney(_ v: Double?, dollar: Bool = false) -> String {
     guard let v, v.isFinite else { return "—" }
     let a = abs(v)
     let prefix = (v < 0 ? "-" : "+") + (dollar ? "$" : "")
     func f(_ x: Double, _ decimals: Int, _ suffix: String) -> String {
         prefix + x.formatted(.number.precision(.fractionLength(decimals)).grouping(.automatic).locale(enUS)) + suffix
     }
-    guard compact else { return f(a, 2, "") }
     switch a {
     case 1e9...: return f(a / 1e9, 2, "B")
     case 1e6...: return f(a / 1e6, 2, "M")

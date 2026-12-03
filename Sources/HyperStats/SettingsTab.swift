@@ -11,10 +11,6 @@ struct SettingsTab: View {
         ScrollView {
             VStack(spacing: 10) {
                 walletSection
-                VStack(alignment: .leading, spacing: 6) {
-                    SectionTitle(title: "Menu bar layout")
-                    BarConfigurator()
-                }
                 menuBarSection
                 soundSection
                 generalSection
@@ -76,7 +72,7 @@ struct SettingsTab: View {
 
     private var menuBarSection: some View {
         VStack(alignment: .leading, spacing: 6) {
-            SectionTitle(title: "Menu bar rotation")
+            SectionTitle(title: "Menu bar")
             VStack(spacing: 0) {
                 row("Rotate through") {
                     Picker("", selection: $store.settings.rotationSource) {

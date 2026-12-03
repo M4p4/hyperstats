@@ -119,8 +119,7 @@ final class AppStore: ObservableObject {
 
     /// Everything the menu bar layout can show for one market.
     func barContext(for coin: String) -> BarContext {
-        BarContext(coin: coin, price: price(coin), dayChange: dayChange(coin),
-                   funding: ctxs[coin]?.funding, volume: ctxs[coin]?.dayNtlVlm, position: position(coin))
+        BarContext(coin: coin, price: price(coin), dayChange: dayChange(coin), position: position(coin))
     }
 
     var totalUnrealizedPnl: Double { positions.reduce(0) { $0 + $1.unrealizedPnl } }

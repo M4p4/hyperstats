@@ -167,15 +167,6 @@ struct AppSettings: Codable, Equatable {
 
     var rotationSource: RotationSource = .positions
     var rotationInterval: Double = 5
-    // Menu bar layout (see MenuBarLayout.swift)
-    var barPosition: BarLayout = BarPreset.classic.position
-    var barNormal: BarLayout = BarPreset.classic.normal
-    var barCustomPresets: [BarPreset] = []
-    var barShowIcon: Bool = true
-    var barDollarSign: Bool = true
-    var barCompact: Bool = true
-    var barColorize: Bool = true
-    var barTextSize: BarTextSize = .medium
 
     var alertSound: String = "Glass"
     var takeProfitSound: String = "Hero"
@@ -201,14 +192,6 @@ struct AppSettings: Codable, Equatable {
         chartInterval = get(.chartInterval, d.chartInterval)
         rotationSource = get(.rotationSource, d.rotationSource)
         rotationInterval = get(.rotationInterval, d.rotationInterval)
-        barPosition = get(.barPosition, d.barPosition)
-        barNormal = get(.barNormal, d.barNormal)
-        barCustomPresets = get(.barCustomPresets, d.barCustomPresets)
-        barShowIcon = get(.barShowIcon, d.barShowIcon)
-        barDollarSign = get(.barDollarSign, d.barDollarSign)
-        barCompact = get(.barCompact, d.barCompact)
-        barColorize = get(.barColorize, d.barColorize)
-        barTextSize = get(.barTextSize, d.barTextSize)
         alertSound = get(.alertSound, d.alertSound)
         takeProfitSound = get(.takeProfitSound, d.takeProfitSound)
         stopLossSound = get(.stopLossSound, d.stopLossSound)

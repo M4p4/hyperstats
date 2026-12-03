@@ -180,7 +180,7 @@ final class StatusBarController: NSObject, NSPopoverDelegate {
 
     // MARK: Rendering
 
-    /// Draws the current entry using the layout the user configured in Settings.
+    /// Draws the current entry: symbol and price on top, PnL (or 24h change) below.
     private func render() {
         guard let button = item.button else { return }
         let list = entries()
@@ -189,18 +189,17 @@ final class StatusBarController: NSObject, NSPopoverDelegate {
         currentEntry = entry
         guard case .market(let coin) = entry else { return }
 
-        let s = store.settings
-        var content = BarContent(context: store.barContext(for: coin), settings: s)
+        var content = BarContent(context: store.barContext(for: coin))
         if store.activeAlarm != nil { content.prependBell() }
 
-        let iconKey = s.barShowIcon ? coin + (IconCache.shared.images[coin] == nil ? "?" : "!") : "-"
+        let iconKey = coin + (IconCache.shared.images[coin] == nil ? "?" : "!")
         let appearance = button.effectiveAppearance.name.rawValue
         let signature = [iconKey, content.signature, appearance].joined(separator: "|")
         guard signature != lastSignature else { return }
         lastSignature = signature
         lastText = content.plainText
 
-        let icon = s.barShowIcon ? IconCache.shared.menuBarIcon(for: coin) : nil
+        let icon = IconCache.shared.menuBarIcon(for: coin)
         button.imagePosition = .imageOnly
         button.attributedTitle = NSAttributedString(string: "")
         button.image = MenuBarRenderer.image(icon: icon, content: content, height: NSStatusBar.system.thickness)

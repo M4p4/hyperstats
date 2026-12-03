@@ -73,15 +73,6 @@ enum Snapshotter {
             store.tab = .settings
             await settle(1.5)
             shoot("5-settings")
-            for (i, preset) in [BarPreset.sideAndLeverage, BarPreset.oneLine].enumerated() {
-                store.settings.barPosition = preset.position
-                store.settings.barNormal = preset.normal
-                await settle(1.5)
-                let snap = bar.debugSnapshot()
-                print("preset[\(preset.name)] \(snap.title)")
-                try? snap.png?.write(to: dir.appendingPathComponent("6-menubar-preset-\(i).png"))
-                shoot("6-settings-preset-\(i)")
-            }
 
             print("positions=\(store.positions.count) orders=\(store.orders.count) markets=\(store.markets.count) connected=\(store.streamConnected) icons=\(IconCache.shared.images.count)")
             defaults.removePersistentDomain(forName: suite)
