@@ -129,7 +129,7 @@ private struct PositionRow: View {
             VStack(alignment: .leading, spacing: 2) {
                 HStack(spacing: 5) {
                     Text(Market.symbol(of: p.coin)).font(.system(size: 12.5, weight: .bold)).foregroundStyle(Theme.text)
-                    Pill(text: "\(p.isLong ? "L" : "S") \(p.leverage)x", color: p.isLong ? Theme.up : Theme.down, filled: true)
+                    Pill(text: "\(p.isLong ? "Long" : "Short") \(p.leverage)x", color: p.isLong ? Theme.up : Theme.down, filled: true)
                 }
                 Text("\(fmtSize(p.szi)) @ \(fmtPrice(p.entryPx))")
                     .numFont(10.5).foregroundStyle(Theme.faint).lineLimit(1).minimumScaleFactor(0.8)
