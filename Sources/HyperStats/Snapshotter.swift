@@ -3,17 +3,25 @@ import SwiftUI
 
 /// Developer aid: renders each tab of the popover to PNG files using live data,
 /// without touching the user's saved settings. See `--snapshot` in Main.swift.
+/// With `--demo` it shows a made-up account instead of a wallet and writes the
+/// frames used for the README (see Scripts/make-screenshots.sh).
 @MainActor
 enum Snapshotter {
     private static var window: NSWindow?
     private static var store: AppStore?
 
-    static func run(directory: String, wallet: String?) {
+    static func run(directory: String, wallet: String?, demo: Bool = false) {
         let suite = "hyperstats.snapshot.\(ProcessInfo.processInfo.processIdentifier)"
         let defaults = UserDefaults(suiteName: suite) ?? .standard
         let store = AppStore(defaults: defaults)
         self.store = store
-        if let wallet { store.setWallet(wallet) }
+        if demo {
+            store.settings.favorites = ["BTC", "ETH", "HYPE", "SOL", "xyz:NVDA", "xyz:SP500", "xyz:GOLD", "XRP"]
+            store.settings.rotationInterval = 2
+            store.enableDemo()
+        } else if let wallet {
+            store.setWallet(wallet)
+        }
         store.popoverVisible = true
         store.start()
 
@@ -40,6 +48,12 @@ enum Snapshotter {
 
             await settle(9)
             let bar = StatusBarController(store: store)
+            if demo {
+                await demoTour(store: store, bar: bar, dir: dir, settle: settle, shoot: shoot)
+                defaults.removePersistentDomain(forName: suite)
+                NSApp.terminate(nil)
+                return
+            }
             for i in 0..<6 {
                 await settle(i == 0 ? 1.5 : 2.6)
                 let snap = bar.debugSnapshot()
@@ -85,5 +99,74 @@ enum Snapshotter {
             defaults.removePersistentDomain(forName: suite)
             NSApp.terminate(nil)
         }
+    }
+
+    /// The README walkthrough: menu bar rotation, then the window feature by feature.
+    private static func demoTour(store: AppStore, bar: StatusBarController, dir: URL,
+                                 settle: (Double) async -> Void, shoot: (String) -> Void) async {
+        for i in 0..<3 {
+            await settle(i == 0 ? 1.5 : 2.4)
+            try? bar.debugSnapshot().png?.write(to: dir.appendingPathComponent("menubar-\(i).png"))
+        }
+
+        let now = Date()
+        store.events = [
+            AppEvent(date: now.addingTimeInterval(-900), kind: .takeProfit, coin: "SOL",
+                     title: "Take profit triggered · SOL", detail: "Take Profit Market at \(fmtPrice(store.price("SOL").map { roundPrice($0 * 1.004) }))"),
+            AppEvent(date: now.addingTimeInterval(-5400), kind: .positionOpened, coin: "HYPE",
+                     title: "Opened HYPE long", detail: store.position("HYPE").map { "\(fmtSize($0.szi)) @ \(fmtPrice($0.entryPx)) · \($0.leverage)x" } ?? ""),
+            AppEvent(date: now.addingTimeInterval(-9000), kind: .priceAlert, coin: "ETH",
+                     title: "ETH below \(fmtPrice(store.price("ETH").map { roundPrice($0 * 1.015) }))", detail: "Short entry"),
+        ]
+
+        func show(_ coin: String, _ interval: ChartInterval, as name: String) async {
+            store.select(coin)
+            store.settings.chartInterval = interval
+            await settle(4)
+            shoot(name)
+        }
+        await show("BTC", .m15, as: "window-1-btc")
+        await show("ETH", .h1, as: "window-2-eth")
+        await show("xyz:NVDA", .h4, as: "window-3-watchlist")
+
+        store.picker = .chart
+        await settle(3)
+        shoot("window-4-markets")
+        store.picker = nil
+
+        await show("BTC", .m15, as: "window-5-chart")
+        if let p = store.price("BTC") {
+            store.addAlertFromChart(coin: "BTC", price: p * 1.012)
+            await settle(1)
+            shoot("window-6-alert")
+            if let id = store.alerts.first?.id { store.moveAlert(id, to: p * 0.991) }
+            await settle(1)
+            shoot("window-7-alert-moved")
+        }
+
+        if let p = store.price("ETH") {
+            store.addAlert(coin: "ETH", price: roundPrice(p * 0.95), direction: .below, sound: "Submarine", repeats: true, note: "Add to short")
+        }
+        if let p = store.price("xyz:NVDA") {
+            store.addAlert(coin: "xyz:NVDA", price: roundPrice(p * 1.03), direction: .above, sound: nil, repeats: false, note: "Breakout")
+        }
+        store.tab = .alerts
+        await settle(1.5)
+        shoot("window-8-alerts")
+
+        // An alert whose level is already crossed fires on the next price update.
+        store.tab = .chart
+        if let p = store.price("SOL") {
+            store.addAlert(coin: "SOL", price: roundPrice(p * 0.995), direction: .above, sound: nil, repeats: false, note: "Resistance")
+        }
+        await settle(5)
+        shoot("window-9-alarm")
+        try? bar.debugSnapshot().png?.write(to: dir.appendingPathComponent("menubar-alarm.png"))
+        store.dismissAlarm()
+
+        store.settings.rotationInterval = AppSettings().rotationInterval
+        store.tab = .settings
+        await settle(1.5)
+        shoot("window-10-settings")
     }
 }
