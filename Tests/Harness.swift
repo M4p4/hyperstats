@@ -4,7 +4,7 @@ import Foundation
 // so the tests do too. Run them with Scripts/test.sh.
 
 @MainActor
-enum T {
+enum Expect {
     static var checks = 0
     static var failures: [String] = []
     static var current = ""
@@ -46,7 +46,7 @@ enum TestMain {
         modelTests()
         menuBarTests()
         storeTests()
-        print("\n\(T.checks) checks, \(T.failures.count) failed")
-        exit(T.failures.isEmpty ? 0 : 1)
+        print("\n\(Expect.checks) checks, \(Expect.failures.count) failed")
+        exit(Expect.failures.isEmpty ? 0 : 1)
     }
 }
