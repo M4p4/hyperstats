@@ -97,6 +97,7 @@ final class AppStore: ObservableObject {
     }
 
     private func restartStream() {
+        guard !demoMode else { return }
         positions = []
         orders = []
         account = nil
@@ -220,6 +221,7 @@ final class AppStore: ObservableObject {
         ctxs = merged
         let all = marketsByDex.values.flatMap { $0 }
         markets = all.sorted { (merged[$0.name]?.dayNtlVlm ?? 0) > (merged[$1.name]?.dayNtlVlm ?? 0) }
+        refreshDemo()
     }
 
     private func midsLoop() async {
@@ -231,6 +233,7 @@ final class AppStore: ObservableObject {
                 if fresh != mids { mids = fresh }
                 lastPriceUpdate = Date()
                 if marketsLoaded { marketError = nil }
+                refreshDemo()
                 evaluateAlerts()
                 detectTriggeredOrdersByPrice()
                 updateLiveCandle()
@@ -455,6 +458,81 @@ final class AppStore: ObservableObject {
                       detail: "\(o.orderType) at \(fmtPrice(o.triggerPx))"))
     }
 
+    // MARK: Demo account
+
+    private var demoMode = false
+    private var demoEntries: [String: (szi: Double, entry: Double)] = [:]
+
+    private struct DemoPosition {
+        let coin: String
+        let long: Bool
+        let notional: Double
+        let entryOffset: Double     // entry relative to the first price seen
+        let leverage: Int
+        let takeProfit: Double      // distance from entry, as a fraction
+        let stopLoss: Double
+    }
+
+    private static let demoWallet = "0x1234567890abcdef1234567890abcdef12345678"
+    private static let demoPositions = [
+        DemoPosition(coin: "BTC", long: true, notional: 42_000, entryOffset: -0.018, leverage: 20, takeProfit: 0.045, stopLoss: 0.022),
+        DemoPosition(coin: "ETH", long: false, notional: 18_500, entryOffset: 0.012, leverage: 10, takeProfit: 0.05, stopLoss: 0.03),
+        DemoPosition(coin: "HYPE", long: true, notional: 9_200, entryOffset: 0.009, leverage: 5, takeProfit: 0.08, stopLoss: 0.04),
+    ]
+
+    /// Swaps the account stream for a made-up account priced off live market data, so
+    /// screenshots never show a real wallet. Used by `--snapshot <dir> --demo`.
+    func enableDemo() {
+        demoMode = true
+        settings.wallet = AppStore.demoWallet
+        streamConnected = true
+        refreshDemo()
+    }
+
+    private func refreshDemo() {
+        guard demoMode else { return }
+        var fresh: [Position] = []
+        var triggers: [OpenOrder] = []
+        var oid: Int64 = 9_000
+        for d in AppStore.demoPositions {
+            guard let p = price(d.coin) else { continue }
+            if demoEntries[d.coin] == nil {
+                let entry = roundPrice(p * (1 + d.entryOffset))
+                demoEntries[d.coin] = ((d.long ? 1 : -1) * d.notional / entry, entry)
+            }
+            guard let (szi, entry) = demoEntries[d.coin] else { continue }
+            let side: Double = d.long ? 1 : -1
+            let pnl = szi * (p - entry)
+            let margin = abs(szi) * entry / Double(d.leverage)
+            fresh.append(Position(coin: d.coin, szi: szi, entryPx: entry, positionValue: abs(szi) * p,
+                                  unrealizedPnl: pnl, returnOnEquity: pnl / margin,
+                                  liquidationPx: roundPrice(entry * (1 - side * 0.9 / Double(d.leverage))),
+                                  marginUsed: abs(szi) * p / Double(d.leverage), leverage: d.leverage,
+                                  leverageType: "cross", fundingSinceOpen: -d.notional * 0.0004))
+            for (label, offset) in [("Take Profit Market", side * d.takeProfit), ("Stop Market", -side * d.stopLoss)] {
+                oid += 1
+                triggers.append(OpenOrder(oid: oid, coin: d.coin, side: d.long ? "A" : "B", limitPx: 0, sz: abs(szi),
+                                          origSz: abs(szi), timestamp: 0, isTrigger: true,
+                                          triggerPx: roundPrice(entry * (1 + offset)), triggerCondition: "",
+                                          isPositionTpsl: true, reduceOnly: true, orderType: label))
+            }
+        }
+        if let sol = price("SOL") {
+            triggers.append(OpenOrder(oid: 9_100, coin: "SOL", side: "B", limitPx: roundPrice(sol * 0.96), sz: 40, origSz: 40,
+                                      timestamp: 1, isTrigger: false, triggerPx: 0, triggerCondition: "",
+                                      isPositionTpsl: false, reduceOnly: false, orderType: "Limit"))
+        }
+        fresh.sort { abs($0.positionValue) > abs($1.positionValue) }
+        if fresh != positions { positions = fresh }
+        if triggers != orders { orders = triggers }
+        let used = fresh.reduce(0) { $0 + $1.marginUsed }
+        let equity = 25_000 + totalUnrealizedPnl
+        let summary = AccountSummary(accountValue: equity, marginUsed: used, withdrawable: max(0, equity - used),
+                                     notional: fresh.reduce(0) { $0 + abs($1.positionValue) })
+        if account != summary { account = summary }
+        accountLoaded = !fresh.isEmpty
+    }
+
     // MARK: Alerts
 
     func addAlert(coin: String, price: Double, direction: AlertDirection, sound: String?, repeats: Bool, note: String) {
@@ -545,6 +623,11 @@ final class AppStore: ObservableObject {
         record(event)
         let sound = soundOverride ?? soundName(for: event.kind)
         let urgent = event.kind == .priceAlert || event.kind == .stopLoss || event.kind == .takeProfit
+        if demoMode {
+            // Screenshots show the banner but stay silent.
+            if urgent { activeAlarm = event }
+            return
+        }
         if urgent && settings.loopAlarm && !popoverVisible && !sound.isEmpty {
             activeAlarm = event
             SoundPlayer.shared.playLoop(sound, volume: settings.volume)

@@ -1,0 +1,58 @@
+name: Release
+
+# Push a tag like v1.2.3 to build the app and publish a GitHub release.
+# A tag with a suffix (v1.3.0-beta.1) is published as a pre-release.
+on:
+  push:
+    tags: ['v[0-9]+.[0-9]+.[0-9]+*']
+
+concurrency:
+  group: release-${{ github.ref }}
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    name: Build and publish
+    runs-on: macos-26
+    timeout-minutes: 30
+    env:
+      TAG: ${{ github.ref_name }}
+      BUILD_NUMBER: ${{ github.run_number }}
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Version from tag
+        run: |
+          if ! [[ "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.]+)?$ ]]; then
+            echo "::error::Tag '$TAG' is not a version like v1.2.3 or v1.2.3-beta.1"
+            exit 1
+          fi
+          echo "VERSION=${TAG#v}" >> "$GITHUB_ENV"
+
+      - name: Test
+        run: Scripts/test.sh
+
+      - name: Build universal app
+        run: ARCHS="arm64 x86_64" Scripts/build-app.sh
+
+      - name: Check the bundle
+        run: |
+          plutil -lint build/HyperStats.app/Contents/Info.plist
+          codesign --verify --deep --strict --verbose=2 build/HyperStats.app
+          test "$(lipo -archs build/HyperStats.app/Contents/MacOS/HyperStats)" = "x86_64 arm64"
+          test "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' build/HyperStats.app/Contents/Info.plist)" = "$VERSION"
+
+      - name: Package
+        run: Scripts/package.sh
+
+      - name: Publish release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          flags=()
+          if [[ "$TAG" == *-* ]]; then flags+=(--prerelease); fi
+          gh release create "$TAG" dist/HyperStats.dmg dist/HyperStats.zip dist/checksums.txt \
+            --verify-tag --title "HyperStats $VERSION" \
+            --notes "$(cat .github/release-notes.md)" --generate-notes "${flags[@]}"

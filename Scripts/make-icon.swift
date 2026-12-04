@@ -16,26 +16,25 @@ func render(_ px: Int) -> Data? {
     NSGradient(starting: NSColor(red: 0.07, green: 0.13, blue: 0.15, alpha: 1),
                ending: NSColor(red: 0.02, green: 0.05, blue: 0.06, alpha: 1))?.draw(in: shape, angle: -90)
 
-    // Candles
+    // An "H" built from two candlesticks joined by a bar. Coordinates are in the unit square of `rect`.
     let mint = NSColor(red: 0.314, green: 0.824, blue: 0.757, alpha: 1)
-    let red = NSColor(red: 0.94, green: 0.39, blue: 0.48, alpha: 1)
-    // (x, low, high, open, close) in unit coordinates of `rect`
-    let candles: [(CGFloat, CGFloat, CGFloat, CGFloat, CGFloat)] = [
-        (0.24, 0.24, 0.50, 0.30, 0.44),
-        (0.41, 0.30, 0.56, 0.50, 0.36),
-        (0.58, 0.32, 0.70, 0.38, 0.62),
-        (0.75, 0.50, 0.80, 0.56, 0.74),
-    ]
-    let w = rect.width * 0.105
-    for (x, lo, hi, o, c) in candles {
-        let color = c >= o ? mint : red
-        color.setFill()
-        let cx = rect.minX + rect.width * x
-        NSBezierPath(roundedRect: NSRect(x: cx - w * 0.09, y: rect.minY + rect.height * lo, width: w * 0.18, height: rect.height * (hi - lo)),
-                     xRadius: w * 0.09, yRadius: w * 0.09).fill()
-        NSBezierPath(roundedRect: NSRect(x: cx - w / 2, y: rect.minY + rect.height * min(o, c), width: w, height: rect.height * abs(c - o)),
-                     xRadius: w * 0.22, yRadius: w * 0.22).fill()
+    func pill(_ x: CGFloat, _ y: CGFloat, _ w: CGFloat, _ h: CGFloat, radius: CGFloat) -> NSBezierPath {
+        NSBezierPath(roundedRect: NSRect(x: rect.minX + rect.width * x, y: rect.minY + rect.height * y,
+                                         width: rect.width * w, height: rect.height * h),
+                     xRadius: rect.width * radius, yRadius: rect.width * radius)
     }
+    mint.setFill()
+    let w: CGFloat = 0.15
+    // (x, wick low, wick high, body low, body high)
+    let candles: [(CGFloat, CGFloat, CGFloat, CGFloat, CGFloat)] = [
+        (0.33, 0.17, 0.80, 0.25, 0.70),
+        (0.67, 0.20, 0.83, 0.30, 0.75),
+    ]
+    for (x, lo, hi, bodyLo, bodyHi) in candles {
+        pill(x - w * 0.09, lo, w * 0.18, hi - lo, radius: w * 0.09).fill()
+        pill(x - w / 2, bodyLo, w, bodyHi - bodyLo, radius: w * 0.22).fill()
+    }
+    pill(0.33, 0.445, 0.34, 0.11, radius: 0.02).fill()
     NSGraphicsContext.restoreGraphicsState()
     return rep.representation(using: .png, properties: [:])
 }

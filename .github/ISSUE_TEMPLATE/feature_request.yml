@@ -1,0 +1,18 @@
+name: Feature request
+description: Suggest something HyperStats should do
+labels: [enhancement]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: What are you trying to do?
+      description: The situation you are in and what gets in the way today.
+    validations:
+      required: true
+  - type: textarea
+    id: idea
+    attributes:
+      label: What would help?
+      description: How you imagine it working. HyperStats is read-only by design, so it will not place or change orders.
+    validations:
+      required: true

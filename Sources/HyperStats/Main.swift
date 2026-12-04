@@ -22,11 +22,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     func applicationDidFinishLaunching(_ notification: Notification) {
         installMainMenu()
 
-        // Developer aid: `HyperStats --snapshot <dir> [--wallet 0x…]` renders every tab to PNG.
+        // Developer aid: `HyperStats --snapshot <dir> [--wallet 0x…]` renders every tab to PNG;
+        // `--demo` uses a made-up account (this is how the README screenshots are made).
         let args = CommandLine.arguments
         if let i = args.firstIndex(of: "--snapshot"), i + 1 < args.count {
             let wallet = args.firstIndex(of: "--wallet").flatMap { $0 + 1 < args.count ? args[$0 + 1] : nil }
-            Snapshotter.run(directory: args[i + 1], wallet: wallet)
+            Snapshotter.run(directory: args[i + 1], wallet: wallet, demo: args.contains("--demo"))
             return
         }
 

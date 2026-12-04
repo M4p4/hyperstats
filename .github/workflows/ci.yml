@@ -1,0 +1,64 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  lint:
+    name: Lint
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: SwiftLint
+        run: |
+          docker run --rm -v "$PWD:/work" -w /work ghcr.io/realm/swiftlint:0.65.1 \
+            swiftlint lint --strict --reporter github-actions-logging
+
+      - name: ShellCheck
+        run: shellcheck -x Scripts/*.sh
+
+  build:
+    name: Test and build
+    runs-on: macos-26
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Toolchain
+        run: |
+          sw_vers
+          swiftc --version
+
+      - name: Test
+        run: Scripts/test.sh
+
+      - name: Build universal app
+        run: ARCHS="arm64 x86_64" Scripts/build-app.sh
+
+      - name: Check the bundle
+        run: |
+          plutil -lint build/HyperStats.app/Contents/Info.plist
+          codesign --verify --deep --strict --verbose=2 build/HyperStats.app
+          test "$(lipo -archs build/HyperStats.app/Contents/MacOS/HyperStats)" = "x86_64 arm64"
+          test -f build/HyperStats.app/Contents/Resources/AppIcon.icns
+
+      - name: Package
+        run: Scripts/package.sh
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: HyperStats
+          path: dist/
+          retention-days: 14
+          if-no-files-found: error
