@@ -2,48 +2,45 @@
 # Builds build/HyperStats.app (menu bar app, ad-hoc signed).
 #   Scripts/build-app.sh            build
 #   Scripts/build-app.sh --install  build, copy to /Applications and launch
+# Environment: VERSION, BUILD_NUMBER, ARCHS (see below).
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
 APP_NAME="HyperStats"
 BUNDLE_ID="com.m4p4.hyperstats"
-VERSION="1.0.0"
+# Version: $VERSION, else the latest git tag (v1.2.3 -> 1.2.3), else 0.0.0.
+VERSION="${VERSION:-$(git describe --tags --abbrev=0 --match 'v[0-9]*' 2>/dev/null | sed 's/^v//' || true)}"
+VERSION="${VERSION:-0.0.0}"
+BUILD_NUMBER="${BUILD_NUMBER:-1}"
 OUT="build"
 APP="$OUT/$APP_NAME.app"
-ARCH="$(uname -m)"
-TARGET="$ARCH-apple-macos14.0"
+# Architectures to build, e.g. ARCHS="arm64 x86_64" for a universal binary. Default: this Mac's.
+ARCHS="${ARCHS:-$(uname -m)}"
 
-# Recent SDKs implement @State & co. as macros whose compiler plugin ships only with
-# Xcode. With just the Command Line Tools installed, pick the newest SDK that still
-# type-checks a tiny SwiftUI file.
-pick_sdk() {
-    local probe; probe="$(mktemp -d)/probe.swift"
-    printf 'import SwiftUI\nstruct P: View { @State var x = 0; var body: some View { Text("\\(x)") } }\n' > "$probe"
-    local candidates=("$(xcrun --show-sdk-path 2>/dev/null || true)")
-    while IFS= read -r sdk; do candidates+=("$sdk"); done < <(ls -d /Library/Developer/CommandLineTools/SDKs/MacOSX[0-9]*.sdk 2>/dev/null | sort -t X -k 2 -V -r)
-    for sdk in "${candidates[@]}"; do
-        [ -d "$sdk" ] || continue
-        if swiftc -typecheck -swift-version 5 -target "$TARGET" -sdk "$sdk" "$probe" >/dev/null 2>&1; then
-            echo "$sdk"; return 0
-        fi
-    done
-    return 1
-}
-
-SDK="$(pick_sdk)" || { echo "error: no usable macOS SDK found. Install Xcode or the Command Line Tools." >&2; exit 1; }
-echo "==> SDK: $SDK"
-
-echo "==> Compiling"
 mkdir -p "$OUT"
-swiftc -O -swift-version 5 -parse-as-library -suppress-warnings \
-    -target "$TARGET" -sdk "$SDK" \
-    Sources/HyperStats/*.swift -o "$OUT/$APP_NAME"
+SLICES=()
+for ARCH in $ARCHS; do
+    source Scripts/sdk.sh
+    echo "==> Compiling $VERSION ($ARCH) with $SDK"
+    swiftc -O -swift-version 5 -parse-as-library -suppress-warnings \
+        -target "$TARGET" -sdk "$SDK" \
+        Sources/HyperStats/*.swift -o "$OUT/$APP_NAME-$ARCH"
+    SLICES+=("$OUT/$APP_NAME-$ARCH")
+done
+if [ "${#SLICES[@]}" -gt 1 ]; then
+    lipo -create "${SLICES[@]}" -output "$OUT/$APP_NAME"
+    rm -f "${SLICES[@]}"
+else
+    mv "${SLICES[0]}" "$OUT/$APP_NAME"
+fi
 
 echo "==> Bundling"
 rm -rf "$APP"
 mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
 mv "$OUT/$APP_NAME" "$APP/Contents/MacOS/$APP_NAME"
 
+# The icon is drawn by a small tool that has to run here, so build it for this Mac.
+ARCH="$(uname -m)"; source Scripts/sdk.sh
 if swiftc -swift-version 5 -suppress-warnings -target "$TARGET" -sdk "$SDK" Scripts/make-icon.swift -o "$OUT/make-icon" 2>/dev/null; then
     ICONSET="$OUT/AppIcon.iconset"
     rm -rf "$ICONSET"; mkdir -p "$ICONSET"
@@ -65,7 +62,7 @@ cat > "$APP/Contents/Info.plist" <<PLIST
     <key>CFBundleIconFile</key><string>AppIcon</string>
     <key>CFBundlePackageType</key><string>APPL</string>
     <key>CFBundleShortVersionString</key><string>$VERSION</string>
-    <key>CFBundleVersion</key><string>1</string>
+    <key>CFBundleVersion</key><string>$BUILD_NUMBER</string>
     <key>CFBundleInfoDictionaryVersion</key><string>6.0</string>
     <key>LSMinimumSystemVersion</key><string>14.0</string>
     <key>LSUIElement</key><true/>
@@ -77,7 +74,7 @@ cat > "$APP/Contents/Info.plist" <<PLIST
 PLIST
 
 codesign --force --sign - "$APP" >/dev/null
-echo "==> Built $APP"
+echo "==> Built $APP ($VERSION, $(lipo -archs "$APP/Contents/MacOS/$APP_NAME"))"
 
 if [ "${1:-}" = "--install" ]; then
     pkill -x "$APP_NAME" 2>/dev/null || true
