@@ -54,16 +54,3 @@ Settings and alerts are stored in `UserDefaults` under `com.m4p4.hyperstats`.
   an API wallet or a signature. Features that place, change or cancel orders are out of scope.
 - **No dependencies.** The app builds with `swiftc` and the system frameworks alone.
 - **No real accounts in screenshots.** Use the demo account (`--demo`).
-
-## Releasing
-
-For maintainers. Pushing a version tag builds a universal app and publishes a GitHub release with
-`HyperStats.dmg`, `HyperStats.zip` and `checksums.txt`:
-
-```sh
-git tag v1.2.3
-git push origin v1.2.3
-```
-
-The app's version comes from the tag. A tag with a suffix, such as `v1.3.0-beta.1`, is published as
-a pre-release. The text at the top of every release's notes is in `.github/release-notes.md`.
