@@ -35,13 +35,13 @@ echo "==> Stills"
 "$IMG" round "$RAW/window-10-settings.png" "$OUT/settings.png" 28
 
 echo "==> Menu bar GIF"
-# The item's width changes with its text, so centre every frame on a dark bar of the same size.
-strips=()
+# Each frame of the item goes into a mock menu bar, so it is clear where HyperStats lives.
+bars=()
 for f in "$RAW"/menubar-[0-9].png; do
-    "$IMG" strip "$f" "${f%.png}-strip.png" 560
-    strips+=("${f%.png}-strip.png")
+    "$IMG" menubar "$f" "${f%.png}-bar.png" 820
+    bars+=("${f%.png}-bar.png")
 done
-"$IMG" gif "$OUT/menubar.gif" 560 1.8 0.3 "${strips[@]}"
+"$IMG" gif "$OUT/menubar.gif" 1640 1.8 0.3 "${bars[@]}"
 
 echo "==> Tour GIF"
 "$IMG" gif "$OUT/tour.gif" 900 2.4 0.36 \
