@@ -36,7 +36,7 @@ Then click the menu bar item, open **Settings** (the gear) and paste your wallet
 Right-click the item for **Open Hyperliquid** and **Quit**.
 
 Every release also has a plain `HyperStats.zip` and a `checksums.txt` with SHA-256 sums.
-To build it yourself instead, see [Development](#development).
+To build it yourself instead, see [Build from source](#build-from-source).
 
 ## Features
 
@@ -105,49 +105,23 @@ Quit HyperStats and run `defaults delete com.m4p4.hyperstats`.
 **Can it place or close orders?**
 No, and it is not planned. Staying read-only is what lets it work without any key.
 
-## How it gets data
+## Build from source
 
-| Data | Source |
-| --- | --- |
-| Prices | `POST /info` `allMids` (all dexes), every 3 s |
-| Markets, 24h stats, funding | `metaAndAssetCtxs` per dex, refreshed in rotation |
-| Candles | `candleSnapshot`, refreshed while the chart is visible |
-| Positions, orders, TP/SL triggers | WebSocket: `allDexsClearinghouseState`, `openOrders`, `orderUpdates` |
-| Coin icons | `app.hyperliquid.xyz/coins/<coin>.svg`, cached on disk |
-
-## Development
-
-Plain Swift, SwiftUI and Swift Charts with no dependencies. There is no Xcode project: the scripts
-call `swiftc` directly, so the Xcode Command Line Tools are enough.
+There are no dependencies and no Xcode project. With macOS 14 or later and the Xcode Command Line
+Tools (`xcode-select --install`):
 
 ```sh
-make build        # build/HyperStats.app
-make install      # build, copy to /Applications and launch
-make test         # run the tests
-make lint         # SwiftLint (brew install swiftlint)
-make screenshots  # re-render the README images
+git clone https://github.com/M4p4/hyperstats.git
+cd hyperstats
+make install      # builds, copies to /Applications and launches
 ```
 
-- Sources are in `Sources/HyperStats`, tests in `Tests`.
-- `HyperStats --snapshot <dir> --demo` renders the menu bar item and every pane to PNG files using a
-  demo account, which is handy for checking UI changes. Pass `--wallet 0x…` instead of `--demo` to
-  render a real account.
-- CI runs the linters, the tests and a universal build on every pull request.
+An app you build yourself is not quarantined, so there is no Gatekeeper step.
 
-See [CONTRIBUTING.md](CONTRIBUTING.md) for more.
+## Contributing
 
-### Releasing
-
-Pushing a version tag builds a universal app and publishes a GitHub release with the DMG, the zip
-and checksums:
-
-```sh
-git tag v1.2.3
-git push origin v1.2.3
-```
-
-The app's version comes from the tag. A tag with a suffix, such as `v1.3.0-beta.1`, is published as
-a pre-release.
+Bug reports, ideas and pull requests are welcome. [CONTRIBUTING.md](CONTRIBUTING.md) covers building,
+testing and how changes get in.
 
 ## License
 
