@@ -56,7 +56,9 @@ jobs:
       - name: Package
         run: Scripts/package.sh
 
+      # A convenience only: don't fail the build when the account's artifact storage is full.
       - uses: actions/upload-artifact@v7
+        continue-on-error: true
         with:
           name: HyperStats
           path: dist/

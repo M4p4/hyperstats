@@ -183,7 +183,7 @@ struct AppSettings: Codable, Equatable {
     init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
         func get<T: Decodable>(_ key: CodingKeys, _ fallback: T) -> T {
-            ((try? c.decodeIfPresent(T.self, forKey: key)) ?? nil) ?? fallback
+            (try? c.decodeIfPresent(T.self, forKey: key)) ?? fallback
         }
         let d = AppSettings()
         wallet = get(.wallet, d.wallet)

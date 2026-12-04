@@ -11,32 +11,32 @@ private func withStore(_ body: (AppStore, () -> AppStore) -> Void) {
 
 @MainActor
 func storeTests() {
-    T.suite("a fresh store has sensible defaults") {
+    Expect.suite("a fresh store has sensible defaults") {
         withStore { store, _ in
-            T.equal(store.settings, AppSettings())
-            T.yes(!store.hasWallet)
-            T.yes(store.alerts.isEmpty && store.events.isEmpty && store.positions.isEmpty)
-            T.equal(store.watchlist, ["BTC", "ETH", "HYPE"])
-            T.equal(store.price("BTC"), nil)
-            T.equal(store.dayChange("BTC"), nil)
-            T.close(store.totalUnrealizedPnl, 0)
+            Expect.equal(store.settings, AppSettings())
+            Expect.yes(!store.hasWallet)
+            Expect.yes(store.alerts.isEmpty && store.events.isEmpty && store.positions.isEmpty)
+            Expect.equal(store.watchlist, ["BTC", "ETH", "HYPE"])
+            Expect.equal(store.price("BTC"), nil)
+            Expect.equal(store.dayChange("BTC"), nil)
+            Expect.close(store.totalUnrealizedPnl, 0)
         }
     }
 
-    T.suite("favorites toggle and the selection sticks") {
+    Expect.suite("favorites toggle and the selection sticks") {
         withStore { store, _ in
             store.toggleFavorite("SOL")
-            T.yes(store.isFavorite("SOL"))
-            T.equal(store.watchlist, ["BTC", "ETH", "HYPE", "SOL"])
+            Expect.yes(store.isFavorite("SOL"))
+            Expect.equal(store.watchlist, ["BTC", "ETH", "HYPE", "SOL"])
             store.toggleFavorite("ETH")
-            T.yes(!store.isFavorite("ETH"))
-            T.equal(store.watchlist, ["BTC", "HYPE", "SOL"])
+            Expect.yes(!store.isFavorite("ETH"))
+            Expect.equal(store.watchlist, ["BTC", "HYPE", "SOL"])
             store.select("xyz:NVDA")
-            T.equal(store.settings.selectedCoin, "xyz:NVDA")
+            Expect.equal(store.settings.selectedCoin, "xyz:NVDA")
         }
     }
 
-    T.suite("settings, alerts and events persist") {
+    Expect.suite("settings, alerts and events persist") {
         withStore { store, reopen in
             store.settings.favorites = ["SOL"]
             store.settings.loopAlarm = true
@@ -45,56 +45,56 @@ func storeTests() {
             store.events = [AppEvent(kind: .takeProfit, coin: "SOL", title: "Take profit triggered · SOL", detail: "at 63")]
 
             let again = reopen()
-            T.equal(again.settings, store.settings)
-            T.equal(again.alerts.map(\.coin), ["ETH", "BTC"])       // newest first
-            T.equal(again.alerts.last?.note, "Breakout")
-            T.equal(again.alerts.last?.repeats, true)
-            T.equal(again.alerts.last?.sound, "Glass")
-            T.equal(again.events.map(\.title), ["Take profit triggered · SOL"])
+            Expect.equal(again.settings, store.settings)
+            Expect.equal(again.alerts.map(\.coin), ["ETH", "BTC"])       // newest first
+            Expect.equal(again.alerts.last?.note, "Breakout")
+            Expect.equal(again.alerts.last?.repeats, true)
+            Expect.equal(again.alerts.last?.sound, "Glass")
+            Expect.equal(again.events.map(\.title), ["Take profit triggered · SOL"])
         }
     }
 
-    T.suite("hasWallet follows the saved address") {
+    Expect.suite("hasWallet follows the saved address") {
         withStore { store, reopen in
             store.settings.wallet = "0x1234567890abcdef1234567890abcdef12345678"
-            T.yes(store.hasWallet)
-            T.yes(reopen().hasWallet)
+            Expect.yes(store.hasWallet)
+            Expect.yes(reopen().hasWallet)
             store.settings.wallet = "not a wallet"
-            T.yes(!store.hasWallet)
+            Expect.yes(!store.hasWallet)
         }
     }
 
-    T.suite("alerts can be moved, disabled and deleted") {
+    Expect.suite("alerts can be moved, disabled and deleted") {
         withStore { store, _ in
             store.addAlert(coin: "BTC", price: 60_000, direction: .above, sound: nil, repeats: false, note: "")
             let id = store.alerts[0].id
             store.setAlertEnabled(id, false)
-            T.equal(store.alerts[0].enabled, false)
+            Expect.equal(store.alerts[0].enabled, false)
 
             // Dragging an alert line re-enables and re-arms it at the rounded price.
             store.moveAlert(id, to: 58_123.456)
-            T.close(store.alerts[0].price, 58_123)
-            T.equal(store.alerts[0].enabled, true)
-            T.equal(store.alerts[0].armed, true)
+            Expect.close(store.alerts[0].price, 58_123)
+            Expect.equal(store.alerts[0].enabled, true)
+            Expect.equal(store.alerts[0].armed, true)
 
             store.moveAlert(id, to: 0)
-            T.close(store.alerts[0].price, 58_123)
+            Expect.close(store.alerts[0].price, 58_123)
 
             // Without a price for the market there is nothing to anchor a chart alert to.
             store.addAlertFromChart(coin: "BTC", price: 59_000)
-            T.equal(store.alerts.count, 1)
+            Expect.equal(store.alerts.count, 1)
 
             store.deleteAlert(id)
-            T.yes(store.alerts.isEmpty)
+            Expect.yes(store.alerts.isEmpty)
         }
     }
 
-    T.suite("the demo account stays empty without market data") {
+    Expect.suite("the demo account stays empty without market data") {
         withStore { store, _ in
             store.enableDemo()
-            T.yes(store.hasWallet)
-            T.yes(store.positions.isEmpty)
-            T.yes(!store.accountLoaded)
+            Expect.yes(store.hasWallet)
+            Expect.yes(store.positions.isEmpty)
+            Expect.yes(!store.accountLoaded)
         }
     }
 }
