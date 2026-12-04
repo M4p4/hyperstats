@@ -9,7 +9,7 @@
   [![License: MIT](https://img.shields.io/github/license/M4p4/hyperstats?style=flat-square)](LICENSE)
   [![Downloads](https://img.shields.io/github/downloads/M4p4/hyperstats/total?style=flat-square)](https://github.com/M4p4/hyperstats/releases)
 
-  <img src="docs/screenshots/menubar.gif" width="280" alt="The menu bar item rotating through open positions">
+  <img src="docs/screenshots/menubar.gif" width="820" alt="HyperStats in the menu bar, rotating through open positions">
   <br><br>
   <img src="docs/screenshots/window.png" width="820" alt="The HyperStats window: positions, watchlist and open orders next to a candlestick chart">
 </div>

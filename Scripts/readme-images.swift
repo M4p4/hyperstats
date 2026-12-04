@@ -1,7 +1,7 @@
 // Image helpers for Scripts/make-screenshots.sh, so the README images need nothing but the
 // Swift toolchain:
 //   readme-images round <in.png> <out.png> <radius>           round the corners
-//   readme-images strip <in.png> <out.png> <width>            centre a menu bar frame on a dark bar of that width
+//   readme-images menubar <in.png> <out.png> <points>         draw a menu bar frame into a mock menu bar
 //   readme-images gif <out.gif> <width> <hold> <fade> <png>…  crossfading slideshow that loops seamlessly
 import AppKit
 import ImageIO
@@ -35,7 +35,7 @@ func writePNG(_ image: CGImage, _ path: String) {
 }
 
 let args = Array(CommandLine.arguments.dropFirst())
-guard let command = args.first else { fail("usage: readme-images round|strip|gif …") }
+guard let command = args.first else { fail("usage: readme-images round|menubar|gif …") }
 
 switch command {
 case "round":
@@ -48,19 +48,64 @@ case "round":
         ctx.draw(image, in: rect)
     }, args[2])
 
-case "strip":
-    // The frame is the menu bar item on a dark bar (top half) and on a light bar (bottom half).
-    // Keep the dark one, centred on a bar of the given width with a little room above and below.
-    guard args.count == 4, let width = Int(args[3]) else { fail("usage: strip <in> <out> <width>") }
-    let image = load(args[1])
-    let half = image.height / 2
-    guard width >= image.width,
-          let dark = image.cropping(to: CGRect(x: 0, y: 0, width: image.width, height: half)) else { fail("frame is wider than the strip") }
-    let margin = half / 4
-    writePNG(canvas(width, half + margin * 2) { ctx in
+case "menubar":
+    // The frame is the menu bar item on a dark bar (top half) and on a light bar (bottom half),
+    // at 4x. Draw the dark one into a mock menu bar, `width` points wide at 2x: app menus on the
+    // left, the usual status icons and a clock on the right, HyperStats next to them.
+    guard args.count == 4, let points = Double(args[3]) else { fail("usage: menubar <in> <out> <width in points>") }
+    let frame = load(args[1])
+    guard let item = frame.cropping(to: CGRect(x: 0, y: 0, width: frame.width, height: frame.height / 2)) else { fail("cannot crop \(args[1])") }
+    let scale: CGFloat = 2
+    let barHeight: CGFloat = 30
+    let itemSize = CGSize(width: CGFloat(item.width) / 4, height: CGFloat(item.height) / 4)
+    writePNG(canvas(Int(points * scale), Int(barHeight * scale)) { ctx in
+        ctx.scaleBy(x: scale, y: scale)
+        let bar = CGRect(x: 0, y: 0, width: points, height: barHeight)
+        ctx.addPath(CGPath(roundedRect: bar, cornerWidth: 7, cornerHeight: 7, transform: nil))
+        ctx.clip()
         ctx.setFillColor(gray: 0.13, alpha: 1)
-        ctx.fill(CGRect(x: 0, y: 0, width: width, height: half + margin * 2))
-        ctx.draw(dark, in: CGRect(x: CGFloat(width - image.width) / 2, y: CGFloat(margin), width: CGFloat(image.width), height: CGFloat(half)))
+        ctx.fill(bar)
+        NSGraphicsContext.current = NSGraphicsContext(cgContext: ctx, flipped: false)
+        let white = NSColor(white: 1, alpha: 0.92)
+
+        func text(_ string: String, weight: NSFont.Weight) -> NSAttributedString {
+            NSAttributedString(string: string, attributes: [.font: NSFont.systemFont(ofSize: 13, weight: weight), .foregroundColor: white])
+        }
+        func centred(_ string: NSAttributedString, x: CGFloat) {
+            string.draw(at: NSPoint(x: x, y: (barHeight - string.size().height) / 2))
+        }
+
+        // Left: the frontmost app's menus.
+        var x: CGFloat = 16
+        for (i, title) in ["Finder", "File", "Edit", "View", "Go", "Window", "Help"].enumerated() {
+            let label = text(title, weight: i == 0 ? .bold : .regular)
+            centred(label, x: x)
+            x += label.size().width + 19
+        }
+
+        // Right, from the edge inwards: clock, Control Center, Spotlight, battery, Wi-Fi, then HyperStats.
+        var right = points - 14
+        let clock = text("Fri 4 Dec  9:41", weight: .medium)
+        right -= clock.size().width
+        centred(clock, x: right)
+        for name in ["switch.2", "magnifyingglass", "battery.75percent", "wifi"] {
+            let config = NSImage.SymbolConfiguration(pointSize: name.hasPrefix("battery") ? 17 : 14, weight: .medium)
+            guard let symbol = NSImage(systemSymbolName: name, accessibilityDescription: nil)?.withSymbolConfiguration(config) else { continue }
+            let size = symbol.size
+            right -= size.width + 15
+            let rect = NSRect(x: right, y: (barHeight - size.height) / 2, width: size.width, height: size.height)
+            // Template images draw black; tint by filling over the symbol's own alpha.
+            let tinted = NSImage(size: size, flipped: false) { r in
+                symbol.draw(in: r)
+                white.set()
+                r.fill(using: .sourceAtop)
+                return true
+            }
+            tinted.draw(in: rect)
+        }
+        right -= itemSize.width + 9
+        if right < x { fail("the menu bar is too narrow for this item") }
+        ctx.draw(item, in: CGRect(x: right, y: (barHeight - itemSize.height) / 2, width: itemSize.width, height: itemSize.height))
     }, args[2])
 
 case "gif":
