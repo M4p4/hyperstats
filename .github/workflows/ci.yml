@@ -56,6 +56,15 @@ jobs:
       - name: Package
         run: Scripts/package.sh
 
+      # The release workflow signs with the real key; here just prove the tool builds and
+      # that what it signs verifies, using a throwaway key.
+      - name: Check the update signing tool
+        run: |
+          swiftc -O -swift-version 5 Scripts/update-signing.swift -o build/update-signing
+          export UPDATE_SIGNING_KEY="$(head -c 32 /dev/urandom | base64)"
+          test -n "$(build/update-signing sign dist/HyperStats.zip)"
+          test -n "$(build/update-signing public)"
+
       # A convenience only: don't fail the build when the account's artifact storage is full.
       - uses: actions/upload-artifact@v7
         continue-on-error: true

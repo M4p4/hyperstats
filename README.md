@@ -60,6 +60,8 @@ To build it yourself instead, see [Build from source](#build-from-source).
 - **Alarm mode.** Repeats the sound until you open HyperStats, for the alerts you must not miss.
 - **Every perp market.** A searchable selector covering the core dex and builder dexes such as XYZ
   (stocks, indices, commodities).
+- **Updates itself.** HyperStats tells you when a new version is out and installs it with one click,
+  or by itself if you turn that on. An update is installed only if it carries the developer's signature.
 - **Launch at login**, if you want it always there.
 
 <table>
@@ -73,7 +75,7 @@ To build it yourself instead, see [Build from source](#build-from-source).
   </tr>
   <tr>
     <td width="50%"><img src="docs/screenshots/settings.png" alt="The settings pane"><br><sub><b>Settings.</b> Wallet, menu bar rotation, sounds and alarm mode.</sub></td>
-    <td width="50%"></td>
+    <td width="50%"><img src="docs/screenshots/update.png" alt="A banner offering a new version, and the update settings"><br><sub><b>Updates.</b> One click to install, or fully automatic.</sub></td>
   </tr>
 </table>
 
@@ -83,8 +85,9 @@ The screenshots show a demo account with made-up positions; the market data in t
 
 - HyperStats only ever reads. The one thing it knows about you is the wallet address you paste in,
   which is public on-chain anyway.
-- It connects to `api.hyperliquid.xyz` for data and to `app.hyperliquid.xyz` for coin icons, and to
-  nothing else. There is no analytics, telemetry or account.
+- It connects to `api.hyperliquid.xyz` for data and to `app.hyperliquid.xyz` for coin icons. To look
+  for new versions it asks `api.github.com` a few times a day and downloads updates from GitHub;
+  you can turn that off under Settings → Updates. There is no analytics, telemetry or account.
 - Settings and alerts stay on your Mac, in `UserDefaults` under `com.m4p4.hyperstats`.
 
 ## FAQ
@@ -98,6 +101,13 @@ That is Gatekeeper reacting to an app that isn't notarized. See the note under [
 **The menu bar shows markets I have no position in.**
 With no open positions it falls back to your starred markets, so the item is never empty. Under
 Settings → Menu bar you can choose between positions, favorites, or both, and how often it switches.
+
+**How do updates work?**
+HyperStats checks GitHub for a new release and shows a banner when there is one. **Install and
+relaunch** downloads it, verifies its signature and swaps the app in place, with no Gatekeeper step.
+Under Settings → Updates you can switch off the automatic check, or let updates install by
+themselves. The right-click menu has **Check for Updates…** too. Versions before 1.2.0 have no
+updater; install one newer release by hand to get it.
 
 **How do I reset everything?**
 Quit HyperStats and run `defaults delete com.m4p4.hyperstats`.

@@ -25,7 +25,7 @@ enum Snapshotter {
         store.popoverVisible = true
         store.start()
 
-        let host = NSHostingView(rootView: RootView().environmentObject(store).environmentObject(IconCache.shared))
+        let host = NSHostingView(rootView: RootView().environmentObject(store).environmentObject(IconCache.shared).environmentObject(UpdateModel.shared))
         let size = NSSize(width: Theme.popoverWidth, height: Theme.popoverHeight)
         let window = NSWindow(contentRect: NSRect(origin: NSPoint(x: -4000, y: -4000), size: size),
                               styleMask: [.borderless], backing: .buffered, defer: false)
@@ -173,5 +173,12 @@ enum Snapshotter {
         store.tab = .settings
         await settle(1.5)
         shoot("window-10-settings")
+
+        // A new version waiting: the banner, and the Updates section of Settings.
+        UpdateModel.shared.debugOffer(version: "2.0.0")
+        await settle(0.6)
+        UpdateModel.shared.revealInSettings = true
+        await settle(1.5)
+        shoot("window-11-update")
     }
 }

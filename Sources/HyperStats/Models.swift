@@ -176,6 +176,8 @@ struct AppSettings: Codable, Equatable {
     var volume: Double = 0.8
     var loopAlarm: Bool = false
     var notifications: Bool = true
+    var autoCheckUpdates: Bool = true
+    var autoInstallUpdates: Bool = false
 
     init() {}
 
@@ -200,6 +202,8 @@ struct AppSettings: Codable, Equatable {
         volume = get(.volume, d.volume)
         loopAlarm = get(.loopAlarm, d.loopAlarm)
         notifications = get(.notifications, d.notifications)
+        autoCheckUpdates = get(.autoCheckUpdates, d.autoCheckUpdates)
+        autoInstallUpdates = get(.autoInstallUpdates, d.autoInstallUpdates)
     }
 }
 

@@ -41,11 +41,12 @@ enum Expect {
 @main
 enum TestMain {
     @MainActor
-    static func main() {
+    static func main() async {
         formatTests()
         modelTests()
         menuBarTests()
         storeTests()
+        await updaterTests()
         print("\n\(Expect.checks) checks, \(Expect.failures.count) failed")
         exit(Expect.failures.isEmpty ? 0 : 1)
     }

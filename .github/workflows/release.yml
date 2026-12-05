@@ -47,12 +47,30 @@ jobs:
       - name: Package
         run: Scripts/package.sh
 
+      # The app installs an update only if HyperStats.zip carries a valid signature from the
+      # release key. Fail here rather than publish a release the updater would refuse.
+      - name: Sign the update
+        env:
+          UPDATE_SIGNING_KEY: ${{ secrets.UPDATE_SIGNING_KEY }}
+        run: |
+          if [ -z "$UPDATE_SIGNING_KEY" ]; then
+            echo "::error::The UPDATE_SIGNING_KEY secret is not set"
+            exit 1
+          fi
+          swiftc -O -swift-version 5 Scripts/update-signing.swift -o build/update-signing
+          build/update-signing sign dist/HyperStats.zip > dist/HyperStats.zip.sig
+          public="$(build/update-signing public)"
+          if ! grep -qF "\"$public\"" Sources/HyperStats/Updater.swift; then
+            echo "::error::The signing key does not match the public key in Updater.swift"
+            exit 1
+          fi
+
       - name: Publish release
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           flags=()
           if [[ "$TAG" == *-* ]]; then flags+=(--prerelease); fi
-          gh release create "$TAG" dist/HyperStats.dmg dist/HyperStats.zip dist/checksums.txt \
+          gh release create "$TAG" dist/HyperStats.dmg dist/HyperStats.zip dist/HyperStats.zip.sig dist/checksums.txt \
             --verify-tag --title "HyperStats $VERSION" \
             --notes "$(cat .github/release-notes.md)" --generate-notes "${flags[@]}"
