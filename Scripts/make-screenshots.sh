@@ -36,13 +36,16 @@ echo "==> Stills"
 "$IMG" round "$RAW/window-11-update.png" "$OUT/update.png" 28
 
 echo "==> Menu bar GIF"
-# Each frame of the item goes into a mock menu bar, so it is clear where HyperStats lives.
+# Each market at rest, then its coin flip to the next one, drawn into a mock menu bar so it is
+# clear where HyperStats lives. The last frame of a flip is the next market at rest, so skip it.
 bars=()
-for f in "$RAW"/menubar-[0-9].png; do
-    "$IMG" menubar "$f" "${f%.png}-bar.png" 820
-    bars+=("${f%.png}-bar.png")
+for market in 0 1 2; do
+    for frame in 0 1 2 3 4 5 6 7; do
+        "$IMG" menubar "$RAW/flip-$market-$frame.png" "$RAW/bar-$market-$frame.png" 820
+        bars+=("$RAW/bar-$market-$frame.png")
+    done
 done
-"$IMG" gif "$OUT/menubar.gif" 1640 1.8 0.3 "${bars[@]}"
+"$IMG" filmstrip "$OUT/menubar.gif" 1640 1.7 0.0625 8 "${bars[@]}"
 
 echo "==> Tour GIF"
 "$IMG" gif "$OUT/tour.gif" 900 2.4 0.36 \

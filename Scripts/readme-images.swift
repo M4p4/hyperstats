@@ -3,6 +3,7 @@
 //   readme-images round <in.png> <out.png> <radius>           round the corners
 //   readme-images menubar <in.png> <out.png> <points>         draw a menu bar frame into a mock menu bar
 //   readme-images gif <out.gif> <width> <hold> <fade> <png>…  crossfading slideshow that loops seamlessly
+//   readme-images filmstrip <out.gif> <width> <hold> <step> <group> <png>…  held frame, then quick frames, per group
 import AppKit
 import ImageIO
 import UniformTypeIdentifiers
@@ -35,7 +36,7 @@ func writePNG(_ image: CGImage, _ path: String) {
 }
 
 let args = Array(CommandLine.arguments.dropFirst())
-guard let command = args.first else { fail("usage: readme-images round|menubar|gif …") }
+guard let command = args.first else { fail("usage: readme-images round|menubar|gif|filmstrip …") }
 
 switch command {
 case "round":
@@ -54,7 +55,11 @@ case "menubar":
     // left, the usual status icons and a clock on the right, HyperStats next to them.
     guard args.count == 4, let points = Double(args[3]) else { fail("usage: menubar <in> <out> <width in points>") }
     let frame = load(args[1])
-    guard let item = frame.cropping(to: CGRect(x: 0, y: 0, width: frame.width, height: frame.height / 2)) else { fail("cannot crop \(args[1])") }
+    // A frame twice as tall as a menu bar holds a dark and a light version; keep the dark one.
+    let stacked = frame.height > 150
+    guard let item = stacked ? frame.cropping(to: CGRect(x: 0, y: 0, width: frame.width, height: frame.height / 2)) : frame else {
+        fail("cannot crop \(args[1])")
+    }
     let scale: CGFloat = 2
     let barHeight: CGFloat = 30
     let itemSize = CGSize(width: CGFloat(item.width) / 4, height: CGFloat(item.height) / 4)
@@ -134,6 +139,27 @@ case "gif":
                 ctx.draw(next, in: rect)
             }, seconds: fade / Double(steps))
         }
+    }
+    if !CGImageDestinationFinalize(dest) { fail("cannot write \(args[1])") }
+
+case "filmstrip":
+    // Frames come in groups: the first of each group is held, the rest play quickly. Used for
+    // the menu bar item at rest followed by its coin flip to the next market.
+    guard args.count >= 7, let width = Int(args[2]), let hold = Double(args[3]), let step = Double(args[4]),
+          let group = Int(args[5]), group > 0 else {
+        fail("usage: filmstrip <out> <width> <hold> <step> <group size> <png>…")
+    }
+    let sources = args[6...].map(load)
+    let height = Int((Double(width) * Double(sources[0].height) / Double(sources[0].width)).rounded())
+    let rect = CGRect(x: 0, y: 0, width: width, height: height)
+    guard let dest = CGImageDestinationCreateWithURL(URL(fileURLWithPath: args[1]) as CFURL, UTType.gif.identifier as CFString, sources.count, nil) else {
+        fail("cannot write \(args[1])")
+    }
+    CGImageDestinationSetProperties(dest, [kCGImagePropertyGIFDictionary: [kCGImagePropertyGIFLoopCount: 0]] as CFDictionary)
+    for (i, image) in sources.enumerated() {
+        let seconds = i % group == 0 ? hold : step
+        let gif: [CFString: Any] = [kCGImagePropertyGIFDelayTime: seconds, kCGImagePropertyGIFUnclampedDelayTime: seconds]
+        CGImageDestinationAddImage(dest, canvas(width, height) { $0.draw(image, in: rect) }, [kCGImagePropertyGIFDictionary: gif] as CFDictionary)
     }
     if !CGImageDestinationFinalize(dest) { fail("cannot write \(args[1])") }
 
