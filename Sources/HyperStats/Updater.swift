@@ -166,16 +166,17 @@ enum Updater {
         let fm = FileManager.default
         try checkReplaceable(config.appURL)
 
-        let archive: Data, signature: String
+        let archive: Data, signatureData: Data
         do {
             archive = try await fetch(release.archiveURL, session: session)
-            signature = String(decoding: try await fetch(release.signatureURL, session: session), as: UTF8.self)
+            signatureData = try await fetch(release.signatureURL, session: session)
         } catch let error as UpdateError {
             throw error
         } catch {
             throw UpdateError.download(error.localizedDescription)
         }
-        guard isValid(signature: signature, of: archive, publicKey: config.publicKey) else { throw UpdateError.badSignature }
+        guard let signature = String(data: signatureData, encoding: .utf8),
+              isValid(signature: signature, of: archive, publicKey: config.publicKey) else { throw UpdateError.badSignature }
 
         // Unpack next to the app, so the final swap is a rename on the same volume.
         let work: URL

@@ -144,7 +144,8 @@ private func updaterLogicTests() {
         Expect.yes(v("1.3.0-beta.1") < v("1.3.0"))
         Expect.yes(v("1.3.0-beta.2") < v("1.3.0-beta.10"))
         Expect.yes(v("1.3.0-beta.1") > v("1.2.9"))
-        Expect.yes(!(v("1.0.0") < v("1.0.0")))
+        let one = v("1.0.0"), alsoOne = v("v1.0.0")
+        Expect.yes(!(one < alsoOne) && !(alsoOne < one) && one == alsoOne)
     }
 
     Expect.suite("release parsing wants a stable release with a signed archive") {
