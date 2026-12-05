@@ -2,24 +2,32 @@ import SwiftUI
 
 struct SettingsTab: View {
     @EnvironmentObject var store: AppStore
+    @EnvironmentObject var updates: UpdateModel
     @State private var walletText = ""
     @State private var launchAtLogin = LoginItem.isEnabled
     @State private var loginError: String?
     @FocusState private var walletFocused: Bool
 
     var body: some View {
-        ScrollView {
-            VStack(spacing: 10) {
-                walletSection
-                menuBarSection
-                soundSection
-                generalSection
-                footer
+        ScrollViewReader { proxy in
+            ScrollView {
+                VStack(spacing: 10) {
+                    walletSection
+                    menuBarSection
+                    soundSection
+                    generalSection
+                    updatesSection.id("updates")
+                    footer
+                }
+                .padding(.bottom, 14)
             }
-            .padding(.bottom, 14)
+            .scrollIndicators(.never)
+            .onAppear {
+                walletText = store.settings.wallet
+                reveal(proxy)
+            }
+            .onChange(of: updates.revealInSettings) { reveal(proxy) }
         }
-        .scrollIndicators(.never)
-        .onAppear { walletText = store.settings.wallet }
     }
 
     // MARK: Wallet
@@ -151,6 +159,66 @@ struct SettingsTab: View {
             if let loginError {
                 Text(loginError).font(.system(size: 10.5)).foregroundStyle(Theme.warn).padding(.horizontal, 2)
             }
+        }
+    }
+
+    // MARK: Updates
+
+    /// "Check for Updates…" in the menu opens Settings with the Updates section in view.
+    private func reveal(_ proxy: ScrollViewProxy) {
+        guard updates.revealInSettings else { return }
+        updates.revealInSettings = false
+        // Wait for the pane (and an update banner above it) to settle before scrolling.
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) {
+            proxy.scrollTo("updates", anchor: .bottom)
+        }
+    }
+
+    private var updatesSection: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            SectionTitle(title: "Updates")
+            VStack(spacing: 0) {
+                row("Version \(updates.currentVersion)") {
+                    Text(updateStatus.text)
+                        .font(.system(size: 11)).foregroundStyle(updateStatus.color)
+                        .lineLimit(2).multilineTextAlignment(.trailing)
+                    if let release = updates.offered, updates.state == .available(release) {
+                        Button("Install and relaunch") { Task { await updates.install() } }
+                            .buttonStyle(GhostButtonStyle(color: Theme.accent))
+                    } else {
+                        Button("Check now") { Task { await updates.check(manual: true) } }
+                            .buttonStyle(GhostButtonStyle())
+                            .disabled(!updates.supported || updates.state == .checking || isInstalling)
+                    }
+                }
+                divider
+                toggleRow("Check for updates automatically", $store.settings.autoCheckUpdates)
+                divider
+                toggleRow("Install updates automatically", $store.settings.autoInstallUpdates)
+                    .disabled(!store.settings.autoCheckUpdates)
+                    .opacity(store.settings.autoCheckUpdates ? 1 : 0.45)
+            }
+            .card(padding: 0)
+            Text("Updates come from HyperStats' releases on GitHub and are installed only if they carry the developer's signature. Automatic installs wait until this window is closed.")
+                .font(.system(size: 10.5)).foregroundStyle(Theme.faint).padding(.horizontal, 2)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+    }
+
+    private var isInstalling: Bool {
+        if case .installing = updates.state { return true }
+        return false
+    }
+
+    private var updateStatus: (text: String, color: Color) {
+        guard updates.supported else { return ("Development build, updates are off", Theme.faint) }
+        switch updates.state {
+        case .idle: return ("", Theme.dim)
+        case .checking: return ("Checking…", Theme.dim)
+        case .upToDate: return ("Up to date", Theme.up)
+        case .available(let release): return ("\(release.version) is available", Theme.accent)
+        case .installing(let release): return ("Installing \(release.version)…", Theme.accent)
+        case .failed(let message, _): return (message, Theme.warn)
         }
     }
 

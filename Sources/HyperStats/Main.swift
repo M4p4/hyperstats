@@ -35,6 +35,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         Notifier.shared.setUp()
         statusBar = StatusBarController(store: store)
         store.start()
+        UpdateModel.shared.start(store: store)
     }
 
     /// Accessory apps have no menu bar of their own, but text fields still route
@@ -94,7 +95,7 @@ final class StatusBarController: NSObject, NSPopoverDelegate {
         popover.animates = true
         popover.delegate = self
         popover.appearance = NSAppearance(named: .darkAqua)
-        let host = NSHostingController(rootView: RootView().environmentObject(store).environmentObject(IconCache.shared))
+        let host = NSHostingController(rootView: RootView().environmentObject(store).environmentObject(IconCache.shared).environmentObject(UpdateModel.shared))
         host.sizingOptions = []
         popover.contentViewController = host
         popover.contentSize = NSSize(width: Theme.popoverWidth, height: Theme.popoverHeight)
@@ -320,11 +321,27 @@ final class StatusBarController: NSObject, NSPopoverDelegate {
         let open = NSMenuItem(title: "Open Hyperliquid", action: #selector(openHyperliquid), keyEquivalent: "")
         open.target = self
         menu.addItem(open)
+        if UpdateModel.shared.supported {
+            let title = UpdateModel.shared.offered.map { "Install Update \($0.version)…" } ?? "Check for Updates…"
+            let update = NSMenuItem(title: title, action: #selector(checkForUpdates), keyEquivalent: "")
+            update.target = self
+            menu.addItem(update)
+        }
         menu.addItem(.separator())
         menu.addItem(withTitle: "Quit HyperStats", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
         item.menu = menu
         item.button?.performClick(nil)
         item.menu = nil
+    }
+
+    /// Opens Settings, where the result shows up, and looks for a new version.
+    @objc private func checkForUpdates() {
+        UpdateModel.shared.revealInSettings = true
+        store.tab = .settings
+        if !popover.isShown { showPopover() }
+        if UpdateModel.shared.offered == nil {
+            Task { await UpdateModel.shared.check(manual: true) }
+        }
     }
 
     @objc private func openHyperliquid() {

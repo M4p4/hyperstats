@@ -33,6 +33,7 @@ echo "==> Stills"
 "$IMG" round "$RAW/window-8-alerts.png" "$OUT/alerts.png" 28
 "$IMG" round "$RAW/window-9-alarm.png" "$OUT/alarm.png" 28
 "$IMG" round "$RAW/window-10-settings.png" "$OUT/settings.png" 28
+"$IMG" round "$RAW/window-11-update.png" "$OUT/update.png" 28
 
 echo "==> Menu bar GIF"
 # Each frame of the item goes into a mock menu bar, so it is clear where HyperStats lives.

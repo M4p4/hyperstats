@@ -54,3 +54,5 @@ Settings and alerts are stored in `UserDefaults` under `com.m4p4.hyperstats`.
   an API wallet or a signature. Features that place, change or cancel orders are out of scope.
 - **No dependencies.** The app builds with `swiftc` and the system frameworks alone.
 - **No real accounts in screenshots.** Use the demo account (`--demo`).
+- **Updates stay verified.** The updater installs only archives signed with the release key
+  (`Sources/HyperStats/Updater.swift`). Changes there need tests in `Tests/UpdaterTests.swift`.

@@ -4,6 +4,7 @@ import SwiftUI
 /// (or Alerts / Settings) on the right.
 struct RootView: View {
     @EnvironmentObject var store: AppStore
+    @EnvironmentObject var updates: UpdateModel
 
     var body: some View {
         ZStack {
@@ -13,6 +14,12 @@ struct RootView: View {
                 HeaderView()
                 if let alarm = store.activeAlarm {
                     AlarmBanner(event: alarm)
+                        .padding(.horizontal, 14)
+                        .padding(.bottom, 10)
+                        .transition(.move(edge: .top).combined(with: .opacity))
+                }
+                if let release = updates.offered {
+                    UpdateBanner(release: release)
                         .padding(.horizontal, 14)
                         .padding(.bottom, 10)
                         .transition(.move(edge: .top).combined(with: .opacity))
@@ -44,6 +51,7 @@ struct RootView: View {
         .tint(Theme.accent)
         .animation(.easeOut(duration: 0.18), value: store.picker != nil)
         .animation(.easeOut(duration: 0.2), value: store.activeAlarm)
+        .animation(.easeOut(duration: 0.2), value: updates.offered)
     }
 
     /// Alerts and Settings replace the chart; this gives them a title and a way back.
@@ -191,5 +199,60 @@ private struct AlarmBanner: View {
         .padding(.vertical, 9)
         .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(Theme.warn.opacity(0.13)))
         .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(Theme.warn.opacity(0.35), lineWidth: 1))
+    }
+}
+
+/// Shown while a newer version is waiting to be installed.
+private struct UpdateBanner: View {
+    @EnvironmentObject var updates: UpdateModel
+    let release: ReleaseInfo
+
+    var body: some View {
+        HStack(spacing: 10) {
+            Image(systemName: "arrow.down.circle.fill")
+                .font(.system(size: 14))
+                .foregroundStyle(Theme.accent)
+            VStack(alignment: .leading, spacing: 1) {
+                Text("HyperStats \(release.version.description) is available")
+                    .font(.system(size: 12.5, weight: .semibold)).foregroundStyle(Theme.text)
+                Text(detail).font(.system(size: 11)).foregroundStyle(failed ? Theme.warn : Theme.dim).lineLimit(2)
+            }
+            Spacer(minLength: 4)
+            Button("What's new") { NSWorkspace.shared.open(release.pageURL) }
+                .buttonStyle(GhostButtonStyle())
+            if installing {
+                ProgressView().controlSize(.small).padding(.horizontal, 6)
+            } else {
+                Button("Later") { updates.later() }
+                    .buttonStyle(GhostButtonStyle())
+                Button(failed ? "Try again" : "Install and relaunch") {
+                    updates.retry()
+                    Task { await updates.install() }
+                }
+                .buttonStyle(GhostButtonStyle(color: Theme.accent))
+            }
+        }
+        .padding(.horizontal, 12)
+        .padding(.vertical, 9)
+        .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(Theme.accent.opacity(0.10)))
+        .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(Theme.accent.opacity(0.30), lineWidth: 1))
+    }
+
+    private var installing: Bool {
+        if case .installing = updates.state { return true }
+        return false
+    }
+
+    private var failed: Bool {
+        if case .failed = updates.state { return true }
+        return false
+    }
+
+    private var detail: String {
+        switch updates.state {
+        case .installing: return "Downloading and installing…"
+        case .failed(let message, _): return message
+        default: return "You have \(updates.currentVersion)."
+        }
     }
 }
