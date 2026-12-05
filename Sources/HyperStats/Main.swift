@@ -82,6 +82,8 @@ final class StatusBarController: NSObject, NSPopoverDelegate {
     private var lastText = ""
     private var currentEntry: Entry?
     private var fading = false
+    private let itemView = MenuBarItemView(frame: .zero)
+    private var heldWidth: CGFloat = 0
     private var cancellables = Set<AnyCancellable>()
 
     init(store: AppStore) {
@@ -102,6 +104,15 @@ final class StatusBarController: NSObject, NSPopoverDelegate {
             button.action = #selector(clicked(_:))
             button.sendAction(on: [.leftMouseUp, .rightMouseUp])
             button.imagePosition = .imageOnly
+            // The item is drawn by `itemView`; the button's own image is an empty placeholder
+            // of the right width, which is what sizes the status item.
+            itemView.frame = button.bounds
+            itemView.autoresizingMask = [.width, .height]
+            itemView.onWidthChange = { [weak button] width in
+                let size = NSSize(width: max(1, width.rounded(.up)), height: NSStatusBar.system.thickness)
+                if button?.image?.size != size { button?.image = NSImage(size: size, flipped: false) { _ in true } }
+            }
+            button.addSubview(itemView)
         }
 
         let t = Timer(timeInterval: 0.5, repeats: true) { [weak self] _ in
@@ -153,63 +164,94 @@ final class StatusBarController: NSObject, NSPopoverDelegate {
             } else {
                 index = (index + 1) % list.count
             }
-            crossfade()
+            flip()
         } else {
             render()
         }
     }
 
-    private func crossfade() {
-        guard let button = item.button else { return }
+    /// Flips the coin over to the entry `index` now points at.
+    private func flip() {
+        guard let next = current() else { return }
         fading = true
-        NSAnimationContext.runAnimationGroup({ ctx in
-            ctx.duration = 0.16
-            button.animator().alphaValue = 0
-        }, completionHandler: { [weak self] in
-            Task { @MainActor in
-                guard let self else { return }
-                self.render()
-                NSAnimationContext.runAnimationGroup({ ctx in
-                    ctx.duration = 0.2
-                    button.animator().alphaValue = 1
-                }, completionHandler: {
-                    Task { @MainActor in self.fading = false }
-                })
-            }
-        })
+        commit(next)
+        itemView.transition(to: next.face) { [weak self] in
+            guard let self else { return }
+            self.fading = false
+            self.render()
+        }
     }
 
     // MARK: Rendering
 
-    /// Draws the current entry: symbol and price on top, PnL (or 24h change) below.
-    private func render() {
-        guard let button = item.button else { return }
+    private struct Rendered {
+        var entry: Entry
+        var face: BarFace
+        var signature: String
+        var text: String
+    }
+
+    /// The entry `index` points at, drawn: symbol and price on top, PnL (or 24h change) below.
+    private func current() -> Rendered? {
+        guard let button = item.button else { return nil }
         let list = entries()
         if index >= list.count { index = 0 }
         let entry = list[index]
-        currentEntry = entry
-        guard case .market(let coin) = entry else { return }
+        guard case .market(let coin) = entry else { return nil }
 
         var content = BarContent(context: store.barContext(for: coin))
         if store.activeAlarm != nil { content.prependBell() }
 
-        let iconKey = coin + (IconCache.shared.images[coin] == nil ? "?" : "!")
+        let loaded = IconCache.shared.images[coin] != nil
         let appearance = button.effectiveAppearance.name.rawValue
-        let signature = [iconKey, content.signature, appearance].joined(separator: "|")
-        guard signature != lastSignature else { return }
-        lastSignature = signature
-        lastText = content.plainText
-
+        let signature = [coin + (loaded ? "!" : "?"), content.signature, appearance].joined(separator: "|")
+        if signature == lastSignature, let face = itemView.face, face.width == slotWidth(for: list) {
+            return Rendered(entry: entry, face: face, signature: signature, text: lastText)
+        }
         let icon = IconCache.shared.menuBarIcon(for: coin)
-        button.imagePosition = .imageOnly
-        button.attributedTitle = NSAttributedString(string: "")
-        button.image = MenuBarRenderer.image(icon: icon, content: content, height: NSStatusBar.system.thickness)
-        button.toolTip = "HyperStats · " + lastText
+        let height = NSStatusBar.system.thickness
+        let face = BarFace(icon: icon,
+                           text: MenuBarRenderer.image(icon: nil, content: content, height: height),
+                           composite: MenuBarRenderer.image(icon: icon, content: content, height: height),
+                           width: slotWidth(for: list))
+        return Rendered(entry: entry, face: face, signature: signature, text: content.plainText)
+    }
+
+    /// One width for the whole rotation: wide enough for the widest market in it. It grows
+    /// as soon as it has to and shrinks only when there is clearly room to spare, so a digit
+    /// more or less in a price does not make the item twitch.
+    private func slotWidth(for list: [Entry]) -> CGFloat {
+        let height = NSStatusBar.system.thickness
+        var widest: CGFloat = 0
+        for case .market(let coin) in list {
+            var content = BarContent(context: store.barContext(for: coin))
+            if store.activeAlarm != nil { content.prependBell() }
+            let icon = IconCache.shared.menuBarIcon(for: coin)
+            widest = max(widest, MenuBarRenderer.image(icon: icon, content: content, height: height).size.width)
+        }
+        let wanted = (widest / 4).rounded(.up) * 4
+        if wanted > heldWidth || wanted < heldWidth - 12 { heldWidth = wanted }
+        return heldWidth
+    }
+
+    private func commit(_ rendered: Rendered) {
+        currentEntry = rendered.entry
+        lastSignature = rendered.signature
+        lastText = rendered.text
+        item.button?.toolTip = "HyperStats · " + rendered.text
+    }
+
+    /// Redraws the item if what it shows has changed. Does nothing while the coin is flipping.
+    private func render() {
+        guard !fading, let rendered = current() else { return }
+        let changed = rendered.signature != lastSignature || itemView.face?.width != rendered.face.width
+        commit(rendered)
+        if changed { itemView.show(rendered.face) }
     }
 
     /// Used by the `--snapshot` developer mode: the item drawn on a dark and a light menu bar.
     func debugSnapshot() -> (title: String, png: Data?) {
-        guard let image = item.button?.image else { return (lastText, nil) }
+        guard let image = itemView.face?.composite else { return (lastText, nil) }
         let scale: CGFloat = 4
         let pad: CGFloat = 8
         let w = image.size.width + pad * 2, h = image.size.height
@@ -230,6 +272,19 @@ final class StatusBarController: NSObject, NSPopoverDelegate {
         }
         NSGraphicsContext.restoreGraphicsState()
         return (lastText, rep.representation(using: .png, properties: [:]))
+    }
+
+    /// Used by the `--snapshot` developer mode: frames of the flip from the current entry to the next.
+    func debugTransitionFrames(steps: Int = 8) -> [Data] {
+        let list = entries()
+        guard list.count > 1, !fading else { return [] }
+        let saved = (index, lastSignature)
+        index = (index + 1) % list.count
+        lastSignature = ""
+        let next = current()
+        (index, lastSignature) = saved
+        guard let next else { return [] }
+        return (0...steps).compactMap { itemView.debugTransitionFrame(to: next.face, progress: CGFloat($0) / CGFloat(steps)) }
     }
 
     // MARK: Popover
