@@ -275,6 +275,15 @@ final class StatusBarController: NSObject, NSPopoverDelegate {
         return (lastText, rep.representation(using: .png, properties: [:]))
     }
 
+    /// Used by the `--snapshot` developer mode: show the next entry now, without the animation.
+    func debugAdvance() {
+        let list = entries()
+        guard list.count > 1, !fading else { return }
+        index = (index + 1) % list.count
+        lastSignature = ""
+        render()
+    }
+
     /// Used by the `--snapshot` developer mode: frames of the flip from the current entry to the next.
     func debugTransitionFrames(steps: Int = 8) -> [Data] {
         let list = entries()

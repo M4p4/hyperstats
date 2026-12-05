@@ -17,7 +17,7 @@ enum Snapshotter {
         self.store = store
         if demo {
             store.settings.favorites = ["BTC", "ETH", "HYPE", "SOL", "xyz:NVDA", "xyz:SP500", "xyz:GOLD", "XRP"]
-            store.settings.rotationInterval = 2
+            store.settings.rotationInterval = 3600         // the tour steps through the markets itself
             store.enableDemo()
         } else if let wallet {
             store.setWallet(wallet)
@@ -109,9 +109,14 @@ enum Snapshotter {
     /// The README walkthrough: menu bar rotation, then the window feature by feature.
     private static func demoTour(store: AppStore, bar: StatusBarController, dir: URL,
                                  settle: (Double) async -> Void, shoot: (String) -> Void) async {
+        // Each market at rest, and the coin flip from it to the next one (flip-<market>-<frame>).
         for i in 0..<3 {
-            await settle(i == 0 ? 1.5 : 2.4)
+            await settle(0.8)
             try? bar.debugSnapshot().png?.write(to: dir.appendingPathComponent("menubar-\(i).png"))
+            for (k, frame) in bar.debugTransitionFrames().enumerated() {
+                try? frame.write(to: dir.appendingPathComponent("flip-\(i)-\(k).png"))
+            }
+            bar.debugAdvance()
         }
 
         let now = Date()
