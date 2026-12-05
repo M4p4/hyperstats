@@ -48,6 +48,11 @@ enum Snapshotter {
 
             await settle(9)
             let bar = StatusBarController(store: store)
+            // Frames of the coin flip between the first two markets in the rotation.
+            await settle(1.5)
+            for (i, frame) in bar.debugTransitionFrames().enumerated() {
+                try? frame.write(to: dir.appendingPathComponent("transition-\(i).png"))
+            }
             if demo {
                 await demoTour(store: store, bar: bar, dir: dir, settle: settle, shoot: shoot)
                 defaults.removePersistentDomain(forName: suite)

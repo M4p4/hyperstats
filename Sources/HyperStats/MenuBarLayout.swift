@@ -61,8 +61,8 @@ struct BarContent {
 
 /// Draws the menu bar item image.
 enum MenuBarRenderer {
-    private static let iconSide: CGFloat = 16
-    private static let gap: CGFloat = 5
+    static let iconSide: CGFloat = 16
+    static let gap: CGFloat = 5
     private static let topPointSize: CGFloat = 9
     private static let bottomPointSize: CGFloat = 9.5
     /// Distance from the bar's edge to the text (bottom baseline / top of capitals).
